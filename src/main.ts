@@ -1,14 +1,28 @@
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const ctx = canvas.getContext('2d')!;
 
+const WORLD_W = 1200;
+const WORLD_H = 800;
+const view = { scale: 1, offsetX: 0, offsetY: 0, dpr: 1 };
+
 function resize() {
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = window.innerWidth * dpr;
-  canvas.height = window.innerHeight * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  view.dpr = window.devicePixelRatio || 1;
+  canvas.width = window.innerWidth * view.dpr;
+  canvas.height = window.innerHeight * view.dpr;
+
+  view.scale = Math.min(window.innerWidth / WORLD_W, window.innerHeight / WORLD_H);
+  view.offsetX = (window.innerWidth - WORLD_W * view.scale) / 2;
+  view.offsetY = (window.innerHeight - WORLD_H * view.scale) / 2;
 }
 window.addEventListener('resize', resize);
 resize();
+
+function toWorld(screenX: number, screenY: number) {
+  return {
+    x: (screenX - view.offsetX) / view.scale,
+    y: (screenY - view.offsetY) / view.scale,
+  };
+}
 
 // --- World ---
 
@@ -33,24 +47,42 @@ interface Planet {
   upgradeProgress: number;
   downtime: number; // seconds of boost warm-up left
   spawnTimer: number;
+  pulse: number; // 1 → 0 after a capture or level-up
 }
+
+// spend: diving into its own planet to pay for repair or upgrade
+type Mode = 'orbit' | 'attack' | 'spend';
 
 interface Unit {
   owner: Owner;
   planet: Planet;
-  flying: boolean;
-  spending: boolean; // diving into its own planet to pay for repair or upgrade
+  mode: Mode;
   x: number;
   y: number;
-  angle: number; // orbit position, radians
-  distance: number; // orbit radius
+  vx: number; // world units/s
+  vy: number;
+  angle: number; // orbit slot, radians
+  distance: number; // orbit slot radius
+  spin: number; // radians/s
+  age: number; // seconds
   selected: boolean;
   dead: boolean; // removed at the end of update()
 }
 
+interface Spark {
+  x: number;
+  y: number;
+  owner: Owner;
+  age: number;
+}
+
 const ORBIT_SPEED = 0.6; // radians/s
-const FLY_SPEED = 120; // pixels/s
-const CLICK_SLOP = 5; // pixels
+const FLY_SPEED = 120; // world units/s
+const TURN_RATE = 6;
+const FADE_IN = 0.4; // seconds
+const SPARK_LIFE = 0.35; // seconds
+const PULSE_TIME = 0.7; // seconds
+const CLICK_SLOP = 5; // world units
 const DOUBLE_CLICK_MS = 300;
 const PLANET_HEALTH = 40;
 const COMBAT_RANGE = 6;
@@ -70,6 +102,7 @@ function makePlanet(x: number, y: number, radius: number, owner: Owner): Planet 
     upgradeProgress: 0,
     downtime: 0,
     spawnTimer: 0,
+    pulse: 0,
   };
 }
 
@@ -81,9 +114,10 @@ const planets: Planet[] = [
 ];
 
 let units: Unit[] = [];
+let sparks: Spark[] = [];
 
 function orbitDistance(planet: Planet) {
-  return planet.radius + 8 + Math.random() * 25;
+  return planet.radius + 20 + Math.random() * 25; // clears the level rings
 }
 
 // --- Input ---
@@ -93,19 +127,20 @@ let mouse = { x: 0, y: 0 };
 let lastClick: { time: number; planet?: Planet } = { time: 0 };
 
 canvas.addEventListener('mousedown', (e) => {
-  dragStart = { x: e.clientX, y: e.clientY };
+  dragStart = toWorld(e.clientX, e.clientY);
 });
 
 // On window, not canvas: a release outside the canvas must still end the drag.
 window.addEventListener('mousemove', (e) => {
-  mouse = { x: e.clientX, y: e.clientY };
+  mouse = toWorld(e.clientX, e.clientY);
 });
 
 window.addEventListener('mouseup', (e) => {
   if (!dragStart) return;
-  const dragged = Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y);
+  const end = toWorld(e.clientX, e.clientY);
+  const dragged = Math.hypot(end.x - dragStart.x, end.y - dragStart.y);
   if (dragged < CLICK_SLOP) {
-    handleClick(e.clientX, e.clientY);
+    handleClick(end.x, end.y);
   } else {
     selectInCircle(dragStart.x, dragStart.y, dragged);
   }
@@ -113,7 +148,7 @@ window.addEventListener('mouseup', (e) => {
 });
 
 function planetAt(x: number, y: number): Planet | undefined {
-  return planets.find((p) => Math.hypot(p.x - x, p.y - y) <= p.radius + 15); // hit area includes the orbit band
+  return planets.find((p) => Math.hypot(p.x - x, p.y - y) <= p.radius + 40); // hit area includes the orbit band
 }
 
 function handleClick(x: number, y: number) {
@@ -155,8 +190,8 @@ function clearSelection() {
 function send(group: Unit[], target: Planet) {
   for (const u of group) {
     u.planet = target;
-    u.flying = true;
-    u.spending = false;
+    u.mode = target.owner === u.owner ? 'orbit' : 'attack';
+    u.angle = Math.atan2(u.y - target.y, u.x - target.x);
     u.distance = orbitDistance(target);
   }
 }
@@ -165,14 +200,13 @@ function spendDotsOn(planet: Planet) {
   const repairNeed = PLANET_HEALTH - planet.health;
   const upgradeNeed =
     planet.level < MAX_LEVEL ? UPGRADE_COST[planet.level - 1] - planet.upgradeProgress : 0;
-  const alreadyOnTheirWay = units.filter((u) => u.spending && u.planet === planet).length;
+  const alreadyOnTheirWay = units.filter((u) => u.mode === 'spend' && u.planet === planet).length;
   let need = repairNeed + upgradeNeed - alreadyOnTheirWay;
 
   for (const u of units) {
     if (need <= 0) break;
-    if (u.owner === 'player' && u.planet === planet && !u.spending) {
-      u.spending = true;
-      u.flying = true;
+    if (u.owner === 'player' && u.planet === planet && u.mode !== 'spend') {
+      u.mode = 'spend';
       need--;
     }
   }
@@ -182,6 +216,8 @@ function spendDotsOn(planet: Planet) {
 
 function update(dt: number) {
   for (const planet of planets) {
+    planet.pulse = Math.max(0, planet.pulse - dt / PULSE_TIME);
+
     if (planet.owner === 'neutral') continue;
 
     if (planet.downtime > 0) {
@@ -192,15 +228,19 @@ function update(dt: number) {
     planet.spawnTimer -= dt;
     if (planet.spawnTimer <= 0) {
       planet.spawnTimer += 1 / SPAWN_RATE[planet.level - 1];
+      const angle = Math.random() * Math.PI * 2;
       units.push({
         owner: planet.owner,
         planet,
-        flying: false,
-        spending: false,
-        x: planet.x,
-        y: planet.y,
-        angle: Math.random() * Math.PI * 2,
+        mode: 'orbit',
+        x: planet.x + Math.cos(angle) * planet.radius,
+        y: planet.y + Math.sin(angle) * planet.radius,
+        vx: 0,
+        vy: 0,
+        angle,
         distance: orbitDistance(planet),
+        spin: ORBIT_SPEED * (0.7 + Math.random() * 0.6),
+        age: 0,
         selected: false,
         dead: false,
       });
@@ -208,37 +248,61 @@ function update(dt: number) {
   }
 
   for (const unit of units) {
-    const p = unit.planet;
-
-    if (unit.flying) {
-      const dx = p.x - unit.x;
-      const dy = p.y - unit.y;
-      const dist = Math.hypot(dx, dy);
-      const parking = p.owner === unit.owner && !unit.spending;
-      const stopAt = parking ? unit.distance : p.radius;
-
-      if (dist <= stopAt) {
-        if (parking) {
-          unit.flying = false;
-          unit.angle = Math.atan2(unit.y - p.y, unit.x - p.x);
-        } else {
-          hitPlanet(p, unit.owner);
-          unit.dead = true;
-        }
-      } else {
-        unit.x += (dx / dist) * FLY_SPEED * dt;
-        unit.y += (dy / dist) * FLY_SPEED * dt;
-      }
-    } else {
-      unit.angle += ORBIT_SPEED * dt;
-      unit.x = p.x + Math.cos(unit.angle) * unit.distance;
-      unit.y = p.y + Math.sin(unit.angle) * unit.distance;
-    }
+    moveUnit(unit, dt);
   }
 
   fight();
 
   units = units.filter((u) => !u.dead);
+
+  for (const s of sparks) s.age += dt;
+  sparks = sparks.filter((s) => s.age < SPARK_LIFE);
+}
+
+function moveUnit(unit: Unit, dt: number) {
+  unit.age += dt;
+  const p = unit.planet;
+
+  if (unit.mode === 'attack' && p.owner === unit.owner) unit.mode = 'orbit';
+
+  let goalX = p.x;
+  let goalY = p.y;
+  if (unit.mode === 'orbit') {
+    // The slot stays put until we arrive.
+    if (Math.hypot(unit.x - p.x, unit.y - p.y) < unit.distance + 30) {
+      unit.angle += unit.spin * dt;
+    }
+    goalX = p.x + Math.cos(unit.angle) * unit.distance;
+    goalY = p.y + Math.sin(unit.angle) * unit.distance;
+  }
+
+  const dx = goalX - unit.x;
+  const dy = goalY - unit.y;
+  const dist = Math.hypot(dx, dy);
+
+  if (unit.mode !== 'orbit' && dist <= p.radius) {
+    hitPlanet(p, unit.owner);
+    kill(unit);
+    return;
+  }
+
+  const speed = unit.mode === 'orbit' ? Math.min(FLY_SPEED, dist * 3) : FLY_SPEED;
+  const wantVx = dist > 0 ? (dx / dist) * speed : 0;
+  const wantVy = dist > 0 ? (dy / dist) * speed : 0;
+
+  const ease = 1 - Math.exp(-TURN_RATE * dt); // frame-rate independent
+  unit.vx += (wantVx - unit.vx) * ease;
+  unit.vy += (wantVy - unit.vy) * ease;
+
+  unit.x += unit.vx * dt;
+  unit.y += unit.vy * dt;
+}
+
+function kill(unit: Unit) {
+  unit.dead = true;
+  if (sparks.length < 400) {
+    sparks.push({ x: unit.x, y: unit.y, owner: unit.owner, age: 0 });
+  }
 }
 
 function hitPlanet(planet: Planet, who: Owner) {
@@ -250,6 +314,7 @@ function hitPlanet(planet: Planet, who: Owner) {
       if (planet.upgradeProgress >= UPGRADE_COST[planet.level - 1]) {
         planet.level += 1;
         planet.upgradeProgress = 0;
+        planet.pulse = 1;
         if (planet.level === MAX_LEVEL) planet.downtime = BOOST_DOWNTIME;
       }
     }
@@ -265,6 +330,7 @@ function hitPlanet(planet: Planet, who: Owner) {
       planet.level = 1;
       planet.upgradeProgress = 0;
       planet.downtime = 0;
+      planet.pulse = 1;
     }
     return;
   }
@@ -276,6 +342,7 @@ function hitPlanet(planet: Planet, who: Owner) {
       planet.owner = who;
       planet.health = PLANET_HEALTH;
       planet.capturer = null;
+      planet.pulse = 1;
     }
   } else {
     planet.health -= 1;
@@ -298,8 +365,8 @@ function fight() {
       const dx = a.x - b.x;
       const dy = a.y - b.y;
       if (dx * dx + dy * dy <= rangeSquared) {
-        a.dead = true;
-        b.dead = true;
+        kill(a);
+        kill(b);
         break;
       }
     }
@@ -307,52 +374,149 @@ function fight() {
 }
 
 // --- Draw ---
+// Read-only: never mutate game state here.
+
+const DOT_SIZE = 10; // world units, glow included
+
+// hex must be #rrggbb
+function rgba(hex: string, alpha: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+function makeGlowSprite(color: string): HTMLCanvasElement {
+  const pixels = Math.ceil(DOT_SIZE * 3);
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = pixels;
+  const g = sprite.getContext('2d')!;
+  const r = pixels / 2;
+  const glow = g.createRadialGradient(r, r, 0, r, r, r);
+  glow.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  glow.addColorStop(0.15, rgba(color, 1));
+  glow.addColorStop(0.4, rgba(color, 0.25));
+  glow.addColorStop(1, rgba(color, 0));
+  g.fillStyle = glow;
+  g.fillRect(0, 0, pixels, pixels);
+  return sprite;
+}
+
+const DOT_SPRITES = {
+  player: makeGlowSprite(COLORS.player),
+  enemy: makeGlowSprite(COLORS.enemy),
+  neutral: makeGlowSprite(COLORS.neutral),
+  selected: makeGlowSprite(SELECTED_COLOR),
+};
+
+// x and y are fractions of the window, not pixels.
+const stars = Array.from({ length: 180 }, () => ({
+  x: Math.random(),
+  y: Math.random(),
+  size: Math.random() < 0.9 ? 1 : 1.5,
+  alpha: 0.1 + Math.random() * 0.4,
+}));
 
 function draw() {
-  ctx.fillStyle = BACKGROUND;
-  ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  drawBackground();
 
-  for (const planet of planets) {
-    ctx.globalAlpha = planet.downtime > 0 ? 0.4 : 1;
-    ctx.beginPath();
-    ctx.arc(planet.x, planet.y, planet.radius, 0, Math.PI * 2);
-    ctx.fillStyle = COLORS[planet.owner];
-    ctx.fill();
-    ctx.globalAlpha = 1;
+  const s = view.dpr * view.scale;
+  ctx.setTransform(s, 0, 0, s, view.dpr * view.offsetX, view.dpr * view.offsetY);
 
-    if (planet.owner !== 'neutral') {
-      ctx.fillStyle = BACKGROUND;
-      ctx.font = 'bold 14px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(String(planet.level), planet.x, planet.y);
-    }
+  for (const planet of planets) drawPlanet(planet);
 
-    const ringOwner = planet.owner === 'neutral' ? planet.capturer : planet.owner;
-    if (ringOwner && planet.health > 0 && planet.health < PLANET_HEALTH) {
-      drawRing(planet.x, planet.y, planet.radius + 5, planet.health / PLANET_HEALTH, COLORS[ringOwner], 2);
-    }
-
-    if (planet.downtime > 0) {
-      drawRing(planet.x, planet.y, planet.radius - 5, 1 - planet.downtime / BOOST_DOWNTIME, '#ffffff', 3);
-    } else if (planet.upgradeProgress > 0) {
-      drawRing(planet.x, planet.y, planet.radius - 5, planet.upgradeProgress / UPGRADE_COST[planet.level - 1], BACKGROUND, 3);
-    }
-  }
-
+  ctx.globalCompositeOperation = 'lighter';
   for (const unit of units) {
-    ctx.fillStyle = unit.selected ? SELECTED_COLOR : COLORS[unit.owner];
-    ctx.fillRect(unit.x - 1.5, unit.y - 1.5, 3, 3);
+    const sprite = unit.selected ? DOT_SPRITES.selected : DOT_SPRITES[unit.owner];
+    ctx.globalAlpha = Math.min(1, unit.age / FADE_IN);
+    ctx.drawImage(sprite, unit.x - DOT_SIZE / 2, unit.y - DOT_SIZE / 2, DOT_SIZE, DOT_SIZE);
   }
+
+  for (const spark of sparks) {
+    const t = spark.age / SPARK_LIFE;
+    const size = DOT_SIZE * (1 + t * 1.5);
+    ctx.globalAlpha = 1 - t;
+    ctx.drawImage(DOT_SPRITES[spark.owner], spark.x - size / 2, spark.y - size / 2, size, size);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
 
   if (dragStart) {
     const r = Math.hypot(mouse.x - dragStart.x, mouse.y - dragStart.y);
     if (r >= CLICK_SLOP) {
       ctx.beginPath();
       ctx.arc(dragStart.x, dragStart.y, r, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 1;
       ctx.stroke();
     }
+  }
+}
+
+function drawBackground() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+
+  const bg = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
+  bg.addColorStop(0, '#121a2b');
+  bg.addColorStop(1, '#05070b');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.fillStyle = '#ffffff';
+  for (const s of stars) {
+    ctx.globalAlpha = s.alpha;
+    ctx.fillRect(s.x * w, s.y * h, s.size, s.size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawPlanet(planet: Planet) {
+  const { x, y, radius } = planet;
+  const color = COLORS[planet.owner];
+  const owned = planet.owner !== 'neutral';
+
+  ctx.globalCompositeOperation = 'lighter';
+  const halo = ctx.createRadialGradient(x, y, radius * 0.8, x, y, radius * 2.5);
+  halo.addColorStop(0, rgba(color, owned ? 0.35 : 0.1));
+  halo.addColorStop(1, rgba(color, 0));
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+
+  ctx.globalAlpha = planet.downtime > 0 ? 0.4 : 1;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  const shine = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  shine.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+  shine.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = shine;
+  ctx.fill(); // reuses the body path
+  ctx.globalAlpha = 1;
+
+  if (owned) {
+    for (let i = 0; i < planet.level; i++) {
+      drawRing(x, y, radius + 5 + i * 4, planet.health / PLANET_HEALTH, rgba(color, 0.8), 1.5);
+    }
+  } else if (planet.capturer && planet.health > 0) {
+    drawRing(x, y, radius + 5, planet.health / PLANET_HEALTH, rgba(COLORS[planet.capturer], 0.8), 1.5);
+  }
+
+  if (planet.downtime > 0) {
+    drawRing(x, y, radius - 5, 1 - planet.downtime / BOOST_DOWNTIME, '#ffffff', 3);
+  } else if (planet.upgradeProgress > 0) {
+    drawRing(x, y, radius - 5, planet.upgradeProgress / UPGRADE_COST[planet.level - 1], BACKGROUND, 3);
+  }
+
+  if (planet.pulse > 0) {
+    const grow = 1 - planet.pulse;
+    const rippleColor = owned ? color : '#ffffff';
+    drawRing(x, y, radius + 5 + grow * 35, 1, rgba(rippleColor, planet.pulse * 0.7), 2);
   }
 }
 
