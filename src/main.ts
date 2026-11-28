@@ -20,12 +20,18 @@ const COLORS: Record<Owner, string> = {
   neutral: '#555b66',
 };
 const SELECTED_COLOR = '#ffffff';
+const BACKGROUND = '#0b0e14';
 
 interface Planet {
   x: number;
   y: number;
   radius: number;
   owner: Owner;
+  health: number; // owned: hits it can take; grey: claim progress
+  capturer: Owner | null; // grey planets only
+  level: number; // 4 is the boost
+  upgradeProgress: number;
+  downtime: number; // seconds of boost warm-up left
   spawnTimer: number;
 }
 
@@ -33,26 +39,48 @@ interface Unit {
   owner: Owner;
   planet: Planet;
   flying: boolean;
+  spending: boolean; // diving into its own planet to pay for repair or upgrade
   x: number;
   y: number;
   angle: number; // orbit position, radians
   distance: number; // orbit radius
   selected: boolean;
+  dead: boolean; // removed at the end of update()
 }
 
-const planets: Planet[] = [
-  { x: 250, y: 400, radius: 30, owner: 'player',  spawnTimer: 0 },
-  { x: 950, y: 400, radius: 30, owner: 'enemy',   spawnTimer: 0 },
-  { x: 600, y: 200, radius: 20, owner: 'neutral', spawnTimer: 0 },
-  { x: 600, y: 600, radius: 20, owner: 'neutral', spawnTimer: 0 },
-];
-
-const units: Unit[] = [];
-
-const SPAWN_INTERVAL = 0.5; // seconds
 const ORBIT_SPEED = 0.6; // radians/s
 const FLY_SPEED = 120; // pixels/s
 const CLICK_SLOP = 5; // pixels
+const DOUBLE_CLICK_MS = 300;
+const PLANET_HEALTH = 40;
+const COMBAT_RANGE = 6;
+
+// Levels: arrays are indexed by level - 1, and level 4 is the boost
+const MAX_LEVEL = 4;
+const UPGRADE_COST = [30, 60, 120];
+const SPAWN_RATE = [2, 3, 4, 6]; // dots/s
+const BOOST_DOWNTIME = 6; // seconds
+
+function makePlanet(x: number, y: number, radius: number, owner: Owner): Planet {
+  return {
+    x, y, radius, owner,
+    health: owner === 'neutral' ? 0 : PLANET_HEALTH,
+    capturer: null,
+    level: 1,
+    upgradeProgress: 0,
+    downtime: 0,
+    spawnTimer: 0,
+  };
+}
+
+const planets: Planet[] = [
+  makePlanet(250, 400, 30, 'player'),
+  makePlanet(950, 400, 30, 'enemy'),
+  makePlanet(600, 200, 20, 'neutral'),
+  makePlanet(600, 600, 20, 'neutral'),
+];
+
+let units: Unit[] = [];
 
 function orbitDistance(planet: Planet) {
   return planet.radius + 8 + Math.random() * 25;
@@ -62,6 +90,7 @@ function orbitDistance(planet: Planet) {
 
 let dragStart: { x: number; y: number } | null = null;
 let mouse = { x: 0, y: 0 };
+let lastClick: { time: number; planet?: Planet } = { time: 0 };
 
 canvas.addEventListener('mousedown', (e) => {
   dragStart = { x: e.clientX, y: e.clientY };
@@ -89,8 +118,20 @@ function planetAt(x: number, y: number): Planet | undefined {
 
 function handleClick(x: number, y: number) {
   const planet = planetAt(x, y);
-  const selected = units.filter((u) => u.selected);
+  const now = performance.now();
 
+  // Not the browser's dblclick event: it fires two click events first.
+  const isDouble =
+    planet !== undefined && planet === lastClick.planet && now - lastClick.time < DOUBLE_CLICK_MS;
+  lastClick = isDouble ? { time: 0 } : { time: now, planet }; // reset so a third click starts fresh
+
+  if (isDouble && planet.owner === 'player') {
+    spendDotsOn(planet);
+    clearSelection();
+    return;
+  }
+
+  const selected = units.filter((u) => u.selected);
   if (selected.length > 0) {
     if (planet) send(selected, planet);
     clearSelection();
@@ -115,7 +156,25 @@ function send(group: Unit[], target: Planet) {
   for (const u of group) {
     u.planet = target;
     u.flying = true;
+    u.spending = false;
     u.distance = orbitDistance(target);
+  }
+}
+
+function spendDotsOn(planet: Planet) {
+  const repairNeed = PLANET_HEALTH - planet.health;
+  const upgradeNeed =
+    planet.level < MAX_LEVEL ? UPGRADE_COST[planet.level - 1] - planet.upgradeProgress : 0;
+  const alreadyOnTheirWay = units.filter((u) => u.spending && u.planet === planet).length;
+  let need = repairNeed + upgradeNeed - alreadyOnTheirWay;
+
+  for (const u of units) {
+    if (need <= 0) break;
+    if (u.owner === 'player' && u.planet === planet && !u.spending) {
+      u.spending = true;
+      u.flying = true;
+      need--;
+    }
   }
 }
 
@@ -125,18 +184,25 @@ function update(dt: number) {
   for (const planet of planets) {
     if (planet.owner === 'neutral') continue;
 
+    if (planet.downtime > 0) {
+      planet.downtime -= dt;
+      continue;
+    }
+
     planet.spawnTimer -= dt;
     if (planet.spawnTimer <= 0) {
-      planet.spawnTimer += SPAWN_INTERVAL;
+      planet.spawnTimer += 1 / SPAWN_RATE[planet.level - 1];
       units.push({
         owner: planet.owner,
         planet,
         flying: false,
+        spending: false,
         x: planet.x,
         y: planet.y,
         angle: Math.random() * Math.PI * 2,
         distance: orbitDistance(planet),
         selected: false,
+        dead: false,
       });
     }
   }
@@ -148,9 +214,17 @@ function update(dt: number) {
       const dx = p.x - unit.x;
       const dy = p.y - unit.y;
       const dist = Math.hypot(dx, dy);
-      if (dist <= unit.distance) {
-        unit.flying = false;
-        unit.angle = Math.atan2(unit.y - p.y, unit.x - p.x);
+      const parking = p.owner === unit.owner && !unit.spending;
+      const stopAt = parking ? unit.distance : p.radius;
+
+      if (dist <= stopAt) {
+        if (parking) {
+          unit.flying = false;
+          unit.angle = Math.atan2(unit.y - p.y, unit.x - p.x);
+        } else {
+          hitPlanet(p, unit.owner);
+          unit.dead = true;
+        }
       } else {
         unit.x += (dx / dist) * FLY_SPEED * dt;
         unit.y += (dy / dist) * FLY_SPEED * dt;
@@ -161,19 +235,109 @@ function update(dt: number) {
       unit.y = p.y + Math.sin(unit.angle) * unit.distance;
     }
   }
+
+  fight();
+
+  units = units.filter((u) => !u.dead);
+}
+
+function hitPlanet(planet: Planet, who: Owner) {
+  if (planet.owner === who) {
+    if (planet.health < PLANET_HEALTH) {
+      planet.health += 1;
+    } else if (planet.level < MAX_LEVEL) {
+      planet.upgradeProgress += 1;
+      if (planet.upgradeProgress >= UPGRADE_COST[planet.level - 1]) {
+        planet.level += 1;
+        planet.upgradeProgress = 0;
+        if (planet.level === MAX_LEVEL) planet.downtime = BOOST_DOWNTIME;
+      }
+    }
+    return;
+  }
+
+  if (planet.owner !== 'neutral') {
+    planet.health -= 1;
+    if (planet.health <= 0) {
+      planet.owner = 'neutral';
+      planet.health = 0;
+      planet.capturer = null;
+      planet.level = 1;
+      planet.upgradeProgress = 0;
+      planet.downtime = 0;
+    }
+    return;
+  }
+
+  if (planet.capturer === null || planet.capturer === who) {
+    planet.capturer = who;
+    planet.health += 1;
+    if (planet.health >= PLANET_HEALTH) {
+      planet.owner = who;
+      planet.health = PLANET_HEALTH;
+      planet.capturer = null;
+    }
+  } else {
+    planet.health -= 1;
+    if (planet.health <= 0) planet.capturer = null;
+  }
+}
+
+// Deliberately O(n²) for now.
+function fight() {
+  const rangeSquared = COMBAT_RANGE * COMBAT_RANGE;
+
+  for (let i = 0; i < units.length; i++) {
+    const a = units[i];
+    if (a.dead) continue;
+
+    for (let j = i + 1; j < units.length; j++) {
+      const b = units[j];
+      if (b.dead || b.owner === a.owner) continue;
+
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      if (dx * dx + dy * dy <= rangeSquared) {
+        a.dead = true;
+        b.dead = true;
+        break;
+      }
+    }
+  }
 }
 
 // --- Draw ---
 
 function draw() {
-  ctx.fillStyle = '#0b0e14';
+  ctx.fillStyle = BACKGROUND;
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
 
   for (const planet of planets) {
+    ctx.globalAlpha = planet.downtime > 0 ? 0.4 : 1;
     ctx.beginPath();
     ctx.arc(planet.x, planet.y, planet.radius, 0, Math.PI * 2);
     ctx.fillStyle = COLORS[planet.owner];
     ctx.fill();
+    ctx.globalAlpha = 1;
+
+    if (planet.owner !== 'neutral') {
+      ctx.fillStyle = BACKGROUND;
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(planet.level), planet.x, planet.y);
+    }
+
+    const ringOwner = planet.owner === 'neutral' ? planet.capturer : planet.owner;
+    if (ringOwner && planet.health > 0 && planet.health < PLANET_HEALTH) {
+      drawRing(planet.x, planet.y, planet.radius + 5, planet.health / PLANET_HEALTH, COLORS[ringOwner], 2);
+    }
+
+    if (planet.downtime > 0) {
+      drawRing(planet.x, planet.y, planet.radius - 5, 1 - planet.downtime / BOOST_DOWNTIME, '#ffffff', 3);
+    } else if (planet.upgradeProgress > 0) {
+      drawRing(planet.x, planet.y, planet.radius - 5, planet.upgradeProgress / UPGRADE_COST[planet.level - 1], BACKGROUND, 3);
+    }
   }
 
   for (const unit of units) {
@@ -190,6 +354,16 @@ function draw() {
       ctx.stroke();
     }
   }
+}
+
+function drawRing(x: number, y: number, radius: number, fraction: number, color: string, width: number) {
+  const start = -Math.PI / 2;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, start, start + fraction * Math.PI * 2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.lineWidth = 1;
 }
 
 // --- Loop ---
