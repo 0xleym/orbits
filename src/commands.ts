@@ -1,3 +1,4 @@
+// The only way either side moves dots: the AI must not bypass these.
 import { world, orbitDistance, type Planet, type Unit } from './world';
 import { PLANET_HEALTH, MAX_LEVEL, UPGRADE_COST } from './config';
 
