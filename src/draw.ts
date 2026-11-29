@@ -3,6 +3,7 @@ import { ctx, view } from './view';
 import { world, type Planet } from './world';
 import { pointer } from './input';
 import { drawHud } from './hud';
+import { game } from './game';
 import { COLORS, SELECTED_COLOR, BACKGROUND, rgba } from './colors';
 import {
   DOT_SIZE, FADE_IN, SPARK_LIFE, CLICK_SLOP, PLANET_HEALTH, BOOST_DOWNTIME, UPGRADE_COST,
@@ -67,7 +68,7 @@ export function draw(dt: number) {
   drawSelectionCircle();
 
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-  drawHud(dt);
+  if (game.status !== 'menu') drawHud(dt);
 }
 
 function drawBackground() {

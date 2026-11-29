@@ -1,11 +1,10 @@
 import { setupInput } from './input';
 import { draw } from './draw';
-import { LEVELS } from './levels';
-import { startLevel, updateGame } from './game';
+import { showLevels, updateGame } from './game';
 import { syncScreens } from './menu';
 
 setupInput();
-startLevel(LEVELS[0]);
+showLevels();
 
 let last = performance.now();
 

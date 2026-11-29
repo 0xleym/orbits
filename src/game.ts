@@ -2,17 +2,28 @@ import { world, makePlanet, type Owner } from './world';
 import { update, spawnUnit } from './update';
 import { createAI, PERSONALITIES } from './ai';
 import { PLANET_HEALTH } from './config';
+import { recordWin } from './progress';
 import type { Level } from './levels';
 
-export type Status = 'playing' | 'won' | 'lost';
+export type Status = 'menu' | 'playing' | 'won' | 'lost';
 
 export const game = {
-  status: 'playing' as Status,
+  status: 'menu' as Status,
   level: null as Level | null,
   enemy: null as ReturnType<typeof createAI> | null,
   time: 0, // seconds since the level started
-  round: 0, // bumps on every start, so views can reset
+  round: 0, // bumps on every screen change, so views can reset
 };
+
+export function showLevels() {
+  world.planets = [];
+  world.units = [];
+  world.sparks = [];
+  game.level = null;
+  game.enemy = null;
+  game.status = 'menu';
+  game.round++;
+}
 
 export function startLevel(level: Level) {
   world.planets = level.planets.map((spec) => {
@@ -43,9 +54,14 @@ export function updateGame(dt: number) {
 }
 
 function checkForEnd() {
-  if (isOut('enemy')) game.status = 'won';
-  else if (isOut('player')) game.status = 'lost';
-  else return;
+  if (isOut('enemy')) {
+    game.status = 'won';
+    recordWin(game.level!.id, game.time);
+  } else if (isOut('player')) {
+    game.status = 'lost';
+  } else {
+    return;
+  }
 
   for (const u of world.units) u.selected = false;
 }
