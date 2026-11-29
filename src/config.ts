@@ -26,3 +26,4 @@ export const DOT_SIZE = 10; // world units, glow included
 export const FADE_IN = 0.4; // seconds
 export const SPARK_LIFE = 0.35; // seconds
 export const PULSE_TIME = 0.7; // seconds
+export const HUD_EASE = 4;

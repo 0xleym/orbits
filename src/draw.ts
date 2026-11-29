@@ -2,6 +2,7 @@
 import { ctx, view } from './view';
 import { world, type Planet } from './world';
 import { pointer } from './input';
+import { drawHud } from './hud';
 import { COLORS, SELECTED_COLOR, BACKGROUND, rgba } from './colors';
 import {
   DOT_SIZE, FADE_IN, SPARK_LIFE, CLICK_SLOP, PLANET_HEALTH, BOOST_DOWNTIME, UPGRADE_COST,
@@ -38,7 +39,7 @@ const stars = Array.from({ length: 180 }, () => ({
   alpha: 0.1 + Math.random() * 0.4,
 }));
 
-export function draw() {
+export function draw(dt: number) {
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   drawBackground();
 
@@ -64,6 +65,9 @@ export function draw() {
   ctx.globalCompositeOperation = 'source-over';
 
   drawSelectionCircle();
+
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  drawHud(dt);
 }
 
 function drawBackground() {

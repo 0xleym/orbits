@@ -15,7 +15,7 @@ function frame(now: number) {
 
   enemy.update(dt);
   update(dt);
-  draw();
+  draw(dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
