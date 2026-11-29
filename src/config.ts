@@ -9,6 +9,7 @@ export const TURN_RATE = 6;
 // Planets and combat
 export const PLANET_HEALTH = 40;
 export const COMBAT_RANGE = 6;
+export const DEFEND_RADIUS = 150; // measured from the planet's surface
 
 // Levels: arrays are indexed by level - 1, and level 4 is the boost
 export const MAX_LEVEL = 4;

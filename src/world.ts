@@ -30,6 +30,7 @@ export interface Unit {
   angle: number; // orbit slot, radians
   distance: number; // orbit slot radius
   spin: number; // radians/s
+  target: Unit | null; // defenders only: the attacker it's intercepting
   age: number; // seconds
   selected: boolean;
   dead: boolean; // removed at the end of update()

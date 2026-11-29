@@ -1,6 +1,6 @@
 import { world, orbitDistance, type Owner, type Planet, type Unit } from './world';
 import {
-  ORBIT_SPEED, FLY_SPEED, TURN_RATE, PLANET_HEALTH, COMBAT_RANGE,
+  ORBIT_SPEED, FLY_SPEED, TURN_RATE, PLANET_HEALTH, COMBAT_RANGE, DEFEND_RADIUS,
   MAX_LEVEL, UPGRADE_COST, SPAWN_RATE, BOOST_DOWNTIME, SPARK_LIFE, PULSE_TIME,
 } from './config';
 
@@ -21,6 +21,8 @@ export function update(dt: number) {
       spawnUnit(planet);
     }
   }
+
+  assignDefenders();
 
   for (const unit of world.units) {
     moveUnit(unit, dt);
@@ -47,10 +49,64 @@ function spawnUnit(planet: Planet) {
     angle,
     distance: orbitDistance(planet),
     spin: ORBIT_SPEED * (0.7 + Math.random() * 0.6),
+    target: null,
     age: 0,
     selected: false,
     dead: false,
   });
+}
+
+// --- Defenders ---
+
+// Pairs persist until one side dies; don't re-pair every frame.
+function assignDefenders() {
+  const covered = new Set<Unit>();
+  for (const u of world.units) {
+    const t = u.target;
+    if (t && !t.dead && t.mode === 'attack' && t.planet === u.planet && u.mode === 'orbit') {
+      covered.add(t);
+    } else {
+      u.target = null;
+    }
+  }
+
+  const near = new Map<Planet, { attackers: Unit[]; defenders: Unit[] }>();
+  for (const u of world.units) {
+    if (u.mode === 'spend') continue;
+    const p = u.planet;
+    if (distSq(u, p) > (p.radius + DEFEND_RADIUS) ** 2) continue;
+
+    let group = near.get(p);
+    if (!group) {
+      group = { attackers: [], defenders: [] };
+      near.set(p, group);
+    }
+    (u.mode === 'attack' ? group.attackers : group.defenders).push(u);
+  }
+
+  for (const [planet, { attackers, defenders }] of near) {
+    attackers.sort((a, b) => distSq(a, planet) - distSq(b, planet));
+
+    for (const attacker of attackers) {
+      if (covered.has(attacker)) continue;
+      let best: Unit | null = null;
+      let bestDist = Infinity;
+      for (const d of defenders) {
+        if (d.target || d.owner === attacker.owner) continue;
+        const dd = distSq(d, attacker);
+        if (dd < bestDist) {
+          bestDist = dd;
+          best = d;
+        }
+      }
+      if (!best) break;
+      best.target = attacker;
+    }
+  }
+}
+
+function distSq(a: { x: number; y: number }, b: { x: number; y: number }) {
+  return (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 }
 
 // --- Movement ---
@@ -63,7 +119,12 @@ function moveUnit(unit: Unit, dt: number) {
 
   let goalX = p.x;
   let goalY = p.y;
-  if (unit.mode === 'orbit') {
+  if (unit.target) {
+    const t = unit.target;
+    const meetIn = Math.hypot(t.x - unit.x, t.y - unit.y) / (FLY_SPEED * 2); // assumes a head-on approach
+    goalX = t.x + t.vx * meetIn;
+    goalY = t.y + t.vy * meetIn;
+  } else if (unit.mode === 'orbit') {
     // The slot stays put until we arrive.
     if (Math.hypot(unit.x - p.x, unit.y - p.y) < unit.distance + 30) {
       unit.angle += unit.spin * dt;
@@ -82,7 +143,8 @@ function moveUnit(unit: Unit, dt: number) {
     return;
   }
 
-  const speed = unit.mode === 'orbit' ? Math.min(FLY_SPEED, dist * 3) : FLY_SPEED;
+  const settling = unit.mode === 'orbit' && !unit.target;
+  const speed = settling ? Math.min(FLY_SPEED, dist * 3) : FLY_SPEED;
   const wantVx = dist > 0 ? (dx / dist) * speed : 0;
   const wantVy = dist > 0 ? (dy / dist) * speed : 0;
 
