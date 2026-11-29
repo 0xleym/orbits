@@ -87,11 +87,19 @@ function drawNumbers(dots: number, rate: number, color: string, x: number, align
 
   ctx.fillStyle = color;
   ctx.font = '600 16px system-ui, -apple-system, sans-serif';
-  ctx.fillText(String(Math.round(dots)), x, y);
+  ctx.fillText(formatCount(Math.round(dots)), x, y);
 
   ctx.fillStyle = rgba(color, 0.55);
   ctx.font = '11px system-ui, -apple-system, sans-serif';
   ctx.fillText(`+${rate}/s`, x, y + 15);
+}
+
+// Rounds down, so it never shows 1k before reaching 1000.
+export function formatCount(n: number): string {
+  if (n < 1000) return String(n);
+  if (n < 10_000) return `${Math.floor(n / 100) / 10}k`;
+  if (n < 1_000_000) return `${Math.floor(n / 1000)}k`;
+  return `${Math.floor(n / 100_000) / 10}M`;
 }
 
 function drawPips(levels: number[], color: string, fromX: number, direction: 1 | -1, y: number) {
