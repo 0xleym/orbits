@@ -1,0 +1,27 @@
+export const WORLD_W = 1200;
+export const WORLD_H = 800;
+
+// Movement
+export const ORBIT_SPEED = 0.6; // radians/s
+export const FLY_SPEED = 120; // world units/s
+export const TURN_RATE = 6;
+
+// Planets and combat
+export const PLANET_HEALTH = 40;
+export const COMBAT_RANGE = 6;
+
+// Levels: arrays are indexed by level - 1, and level 4 is the boost
+export const MAX_LEVEL = 4;
+export const UPGRADE_COST = [30, 60, 120];
+export const SPAWN_RATE = [2, 3, 4, 6]; // dots/s
+export const BOOST_DOWNTIME = 6; // seconds
+
+// Controls
+export const CLICK_SLOP = 5; // world units
+export const DOUBLE_CLICK_MS = 300;
+
+// Effects
+export const DOT_SIZE = 10; // world units, glow included
+export const FADE_IN = 0.4; // seconds
+export const SPARK_LIFE = 0.35; // seconds
+export const PULSE_TIME = 0.7; // seconds

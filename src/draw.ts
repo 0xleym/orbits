@@ -1,0 +1,158 @@
+// Read-only: never mutate world here.
+import { ctx, view } from './view';
+import { world, type Planet } from './world';
+import { pointer } from './input';
+import { COLORS, SELECTED_COLOR, BACKGROUND, rgba } from './colors';
+import {
+  DOT_SIZE, FADE_IN, SPARK_LIFE, CLICK_SLOP, PLANET_HEALTH, BOOST_DOWNTIME, UPGRADE_COST,
+} from './config';
+
+function makeGlowSprite(color: string): HTMLCanvasElement {
+  const pixels = Math.ceil(DOT_SIZE * 3);
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = pixels;
+  const g = sprite.getContext('2d')!;
+  const r = pixels / 2;
+  const glow = g.createRadialGradient(r, r, 0, r, r, r);
+  glow.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  glow.addColorStop(0.15, rgba(color, 1));
+  glow.addColorStop(0.4, rgba(color, 0.25));
+  glow.addColorStop(1, rgba(color, 0));
+  g.fillStyle = glow;
+  g.fillRect(0, 0, pixels, pixels);
+  return sprite;
+}
+
+const DOT_SPRITES = {
+  player: makeGlowSprite(COLORS.player),
+  enemy: makeGlowSprite(COLORS.enemy),
+  neutral: makeGlowSprite(COLORS.neutral),
+  selected: makeGlowSprite(SELECTED_COLOR),
+};
+
+// x and y are fractions of the window, not pixels.
+const stars = Array.from({ length: 180 }, () => ({
+  x: Math.random(),
+  y: Math.random(),
+  size: Math.random() < 0.9 ? 1 : 1.5,
+  alpha: 0.1 + Math.random() * 0.4,
+}));
+
+export function draw() {
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  drawBackground();
+
+  const s = view.dpr * view.scale;
+  ctx.setTransform(s, 0, 0, s, view.dpr * view.offsetX, view.dpr * view.offsetY);
+
+  for (const planet of world.planets) drawPlanet(planet);
+
+  ctx.globalCompositeOperation = 'lighter';
+  for (const unit of world.units) {
+    const sprite = unit.selected ? DOT_SPRITES.selected : DOT_SPRITES[unit.owner];
+    ctx.globalAlpha = Math.min(1, unit.age / FADE_IN);
+    ctx.drawImage(sprite, unit.x - DOT_SIZE / 2, unit.y - DOT_SIZE / 2, DOT_SIZE, DOT_SIZE);
+  }
+
+  for (const spark of world.sparks) {
+    const t = spark.age / SPARK_LIFE;
+    const size = DOT_SIZE * (1 + t * 1.5);
+    ctx.globalAlpha = 1 - t;
+    ctx.drawImage(DOT_SPRITES[spark.owner], spark.x - size / 2, spark.y - size / 2, size, size);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+
+  drawSelectionCircle();
+}
+
+function drawBackground() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+
+  const bg = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
+  bg.addColorStop(0, '#121a2b');
+  bg.addColorStop(1, '#05070b');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.fillStyle = '#ffffff';
+  for (const s of stars) {
+    ctx.globalAlpha = s.alpha;
+    ctx.fillRect(s.x * w, s.y * h, s.size, s.size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawPlanet(planet: Planet) {
+  const { x, y, radius } = planet;
+  const color = COLORS[planet.owner];
+  const owned = planet.owner !== 'neutral';
+
+  ctx.globalCompositeOperation = 'lighter';
+  const halo = ctx.createRadialGradient(x, y, radius * 0.8, x, y, radius * 2.5);
+  halo.addColorStop(0, rgba(color, owned ? 0.35 : 0.1));
+  halo.addColorStop(1, rgba(color, 0));
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+
+  ctx.globalAlpha = planet.downtime > 0 ? 0.4 : 1;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  const shine = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  shine.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+  shine.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = shine;
+  ctx.fill(); // reuses the body path
+  ctx.globalAlpha = 1;
+
+  if (owned) {
+    for (let i = 0; i < planet.level; i++) {
+      drawRing(x, y, radius + 5 + i * 4, planet.health / PLANET_HEALTH, rgba(color, 0.8), 1.5);
+    }
+  } else if (planet.capturer && planet.health > 0) {
+    drawRing(x, y, radius + 5, planet.health / PLANET_HEALTH, rgba(COLORS[planet.capturer], 0.8), 1.5);
+  }
+
+  if (planet.downtime > 0) {
+    drawRing(x, y, radius - 5, 1 - planet.downtime / BOOST_DOWNTIME, '#ffffff', 3);
+  } else if (planet.upgradeProgress > 0) {
+    drawRing(x, y, radius - 5, planet.upgradeProgress / UPGRADE_COST[planet.level - 1], BACKGROUND, 3);
+  }
+
+  if (planet.pulse > 0) {
+    const grow = 1 - planet.pulse;
+    const rippleColor = owned ? color : '#ffffff';
+    drawRing(x, y, radius + 5 + grow * 35, 1, rgba(rippleColor, planet.pulse * 0.7), 2);
+  }
+}
+
+function drawSelectionCircle() {
+  const start = pointer.dragStart;
+  if (!start) return;
+  const r = Math.hypot(pointer.mouse.x - start.x, pointer.mouse.y - start.y);
+  if (r < CLICK_SLOP) return;
+
+  ctx.beginPath();
+  ctx.arc(start.x, start.y, r, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function drawRing(x: number, y: number, radius: number, fraction: number, color: string, width: number) {
+  const start = -Math.PI / 2;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, start, start + fraction * Math.PI * 2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.lineWidth = 1;
+}
