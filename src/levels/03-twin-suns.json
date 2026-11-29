@@ -1,0 +1,40 @@
+{
+  "name": "Twin Suns",
+  "ai": "balanced",
+  "planets": [
+    {
+      "x": 220,
+      "y": 260,
+      "radius": 25,
+      "owner": "player"
+    },
+    {
+      "x": 220,
+      "y": 540,
+      "radius": 25,
+      "owner": "player"
+    },
+    {
+      "x": 980,
+      "y": 400,
+      "radius": 30,
+      "owner": "enemy",
+      "dots": 20
+    },
+    {
+      "x": 600,
+      "y": 180,
+      "radius": 20
+    },
+    {
+      "x": 600,
+      "y": 620,
+      "radius": 20
+    },
+    {
+      "x": 600,
+      "y": 400,
+      "radius": 20
+    }
+  ]
+}

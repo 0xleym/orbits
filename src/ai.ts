@@ -11,6 +11,8 @@ export interface Personality {
 
 export const PERSONALITIES = {
   balanced: { thinkEvery: 1.5, attackMargin: 1.3, commitLimit: 0.8, upgradeReserve: 40 },
+  aggressive: { thinkEvery: 1.0, attackMargin: 1.1, commitLimit: 0.9, upgradeReserve: 100 },
+  defensive: { thinkEvery: 2.0, attackMargin: 1.8, commitLimit: 0.6, upgradeReserve: 15 },
 } satisfies Record<string, Personality>;
 
 export type AiName = keyof typeof PERSONALITIES;

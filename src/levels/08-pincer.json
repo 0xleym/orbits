@@ -1,0 +1,46 @@
+{
+  "name": "Pincer",
+  "ai": "aggressive",
+  "planets": [
+    {
+      "x": 250,
+      "y": 400,
+      "radius": 30,
+      "owner": "player",
+      "dots": 40,
+      "level": 2
+    },
+    {
+      "x": 700,
+      "y": 160,
+      "radius": 25,
+      "owner": "enemy"
+    },
+    {
+      "x": 700,
+      "y": 640,
+      "radius": 25,
+      "owner": "enemy"
+    },
+    {
+      "x": 500,
+      "y": 400,
+      "radius": 20
+    },
+    {
+      "x": 850,
+      "y": 400,
+      "radius": 20
+    },
+    {
+      "x": 1050,
+      "y": 250,
+      "radius": 20
+    },
+    {
+      "x": 1050,
+      "y": 550,
+      "radius": 20
+    }
+  ]
+}

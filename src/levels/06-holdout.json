@@ -1,0 +1,47 @@
+{
+  "name": "Holdout",
+  "ai": "aggressive",
+  "planets": [
+    {
+      "x": 200,
+      "y": 400,
+      "radius": 30,
+      "owner": "player",
+      "level": 2,
+      "dots": 80
+    },
+    {
+      "x": 1000,
+      "y": 200,
+      "radius": 30,
+      "owner": "enemy"
+    },
+    {
+      "x": 1000,
+      "y": 600,
+      "radius": 30,
+      "owner": "enemy"
+    },
+    {
+      "x": 800,
+      "y": 400,
+      "radius": 25,
+      "owner": "enemy"
+    },
+    {
+      "x": 450,
+      "y": 200,
+      "radius": 20
+    },
+    {
+      "x": 450,
+      "y": 600,
+      "radius": 20
+    },
+    {
+      "x": 600,
+      "y": 400,
+      "radius": 20
+    }
+  ]
+}

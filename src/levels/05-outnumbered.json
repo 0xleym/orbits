@@ -1,0 +1,45 @@
+{
+  "name": "Outnumbered",
+  "ai": "balanced",
+  "planets": [
+    {
+      "x": 200,
+      "y": 400,
+      "radius": 30,
+      "owner": "player",
+      "dots": 50
+    },
+    {
+      "x": 1000,
+      "y": 250,
+      "radius": 25,
+      "owner": "enemy"
+    },
+    {
+      "x": 1000,
+      "y": 550,
+      "radius": 25,
+      "owner": "enemy"
+    },
+    {
+      "x": 600,
+      "y": 150,
+      "radius": 20
+    },
+    {
+      "x": 600,
+      "y": 650,
+      "radius": 20
+    },
+    {
+      "x": 450,
+      "y": 400,
+      "radius": 20
+    },
+    {
+      "x": 750,
+      "y": 400,
+      "radius": 20
+    }
+  ]
+}

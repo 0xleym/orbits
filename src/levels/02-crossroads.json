@@ -1,0 +1,43 @@
+{
+  "name": "Crossroads",
+  "ai": "defensive",
+  "planets": [
+    {
+      "x": 200,
+      "y": 400,
+      "radius": 30,
+      "owner": "player"
+    },
+    {
+      "x": 1000,
+      "y": 400,
+      "radius": 30,
+      "owner": "enemy"
+    },
+    {
+      "x": 450,
+      "y": 220,
+      "radius": 20
+    },
+    {
+      "x": 450,
+      "y": 580,
+      "radius": 20
+    },
+    {
+      "x": 750,
+      "y": 220,
+      "radius": 20
+    },
+    {
+      "x": 750,
+      "y": 580,
+      "radius": 20
+    },
+    {
+      "x": 600,
+      "y": 400,
+      "radius": 25
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "First Light",
-  "ai": "balanced",
+  "ai": "defensive",
   "planets": [
     {
       "x": 250,
