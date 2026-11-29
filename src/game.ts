@@ -1,11 +1,17 @@
-import { world, makePlanet } from './world';
+import { world, makePlanet, type Owner } from './world';
 import { update, spawnUnit } from './update';
 import { createAI, PERSONALITIES } from './ai';
+import { PLANET_HEALTH } from './config';
 import type { Level } from './levels';
 
+export type Status = 'playing' | 'won' | 'lost';
+
 export const game = {
+  status: 'playing' as Status,
   level: null as Level | null,
   enemy: null as ReturnType<typeof createAI> | null,
+  time: 0, // seconds since the level started
+  round: 0, // bumps on every start, so views can reset
 };
 
 export function startLevel(level: Level) {
@@ -22,9 +28,32 @@ export function startLevel(level: Level) {
 
   game.level = level;
   game.enemy = createAI('enemy', PERSONALITIES[level.ai]);
+  game.status = 'playing';
+  game.time = 0;
+  game.round++;
 }
 
 export function updateGame(dt: number) {
-  game.enemy?.update(dt);
+  if (game.status === 'playing') {
+    game.time += dt;
+    game.enemy?.update(dt);
+  }
   update(dt);
+  if (game.status === 'playing') checkForEnd();
+}
+
+function checkForEnd() {
+  if (isOut('enemy')) game.status = 'won';
+  else if (isOut('player')) game.status = 'lost';
+  else return;
+
+  for (const u of world.units) u.selected = false;
+}
+
+// Out: no planets, and too few dots to claim even a grey one.
+function isOut(owner: Owner) {
+  if (world.planets.some((p) => p.owner === owner)) return false;
+  let dots = 0;
+  for (const u of world.units) if (u.owner === owner) dots++;
+  return dots < PLANET_HEALTH;
 }

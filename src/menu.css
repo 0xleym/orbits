@@ -1,0 +1,101 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(5, 7, 11, 0.55);
+  color: #e8edf5;
+  font-family: system-ui, -apple-system, sans-serif;
+  animation: fade-in 0.4s ease-out;
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+.panel {
+  min-width: 260px;
+  max-width: 640px;
+  padding: 28px 32px;
+  border-radius: 18px;
+  background: rgba(16, 22, 36, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.title.won {
+  color: #4fc3f7;
+  text-shadow: 0 0 24px rgba(79, 195, 247, 0.6);
+}
+
+.title.lost {
+  color: #ff7043;
+  text-shadow: 0 0 24px rgba(255, 112, 67, 0.6);
+}
+
+.detail {
+  margin: 8px 0 22px;
+  color: rgba(232, 237, 245, 0.6);
+  font-size: 14px;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.btn {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn.primary {
+  border-color: #4fc3f7;
+  background: #4fc3f7;
+  color: #06121c;
+  font-weight: 600;
+  box-shadow: 0 0 18px rgba(79, 195, 247, 0.45);
+}
+
+.btn.primary:hover {
+  background: #7ad3fa;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

@@ -2,6 +2,7 @@ import { canvas, toWorld, view } from './view';
 import { world, type Planet } from './world';
 import { send, spendDotsOn } from './commands';
 import { CLICK_SLOP, DOUBLE_CLICK_MS } from './config';
+import { game } from './game';
 
 export const pointer = {
   dragStart: null as { x: number; y: number } | null,
@@ -12,7 +13,7 @@ let lastClick: { time: number; planet?: Planet } = { time: 0 };
 
 export function setupInput() {
   canvas.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary) return;
+    if (!e.isPrimary || game.status !== 'playing') return;
     pointer.dragStart = toWorld(e.clientX, e.clientY);
     pointer.mouse = pointer.dragStart; // touch has no hover, so mouse would be stale
   });
@@ -26,7 +27,8 @@ export function setupInput() {
   window.addEventListener('pointerup', (e) => {
     if (!e.isPrimary) return;
     const start = pointer.dragStart;
-    if (!start) return;
+    pointer.dragStart = null;
+    if (!start || game.status !== 'playing') return;
     const end = toWorld(e.clientX, e.clientY);
     const dragged = Math.hypot(end.x - start.x, end.y - start.y);
     if (dragged * view.scale < CLICK_SLOP) {
@@ -34,7 +36,6 @@ export function setupInput() {
     } else {
       selectInCircle(start.x, start.y, dragged);
     }
-    pointer.dragStart = null;
   });
 
   window.addEventListener('pointercancel', () => {

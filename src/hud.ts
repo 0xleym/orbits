@@ -2,6 +2,7 @@ import { ctx } from './view';
 import { world, type Owner } from './world';
 import { SPAWN_RATE, HUD_EASE } from './config';
 import { COLORS, rgba } from './colors';
+import { game } from './game';
 
 interface Strength {
   dots: number;
@@ -24,9 +25,15 @@ function strengthOf(owner: Owner): Strength {
 }
 
 // Display-only state: keep it out of world.
-const shown = { player: 0, enemy: 0 };
+const shown = { player: 0, enemy: 0, round: -1 };
 
 export function drawHud(dt: number) {
+  if (shown.round !== game.round) {
+    shown.player = 0;
+    shown.enemy = 0;
+    shown.round = game.round;
+  }
+
   const you = strengthOf('player');
   const them = strengthOf('enemy');
 
