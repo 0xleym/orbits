@@ -58,6 +58,8 @@ export function spawnUnit(planet: Planet) {
 
 // --- Defenders ---
 
+let nearby = new Map<Planet, { attackers: Unit[]; defenders: Unit[] }>();
+
 // Pairs persist until one side dies; don't re-pair every frame.
 function assignDefenders() {
   const covered = new Set<Unit>();
@@ -70,21 +72,21 @@ function assignDefenders() {
     }
   }
 
-  const near = new Map<Planet, { attackers: Unit[]; defenders: Unit[] }>();
+  nearby = new Map();
   for (const u of world.units) {
     if (u.mode === 'spend') continue;
     const p = u.planet;
     if (distSq(u, p) > (p.radius + DEFEND_RADIUS) ** 2) continue;
 
-    let group = near.get(p);
+    let group = nearby.get(p);
     if (!group) {
       group = { attackers: [], defenders: [] };
-      near.set(p, group);
+      nearby.set(p, group);
     }
     (u.mode === 'attack' ? group.attackers : group.defenders).push(u);
   }
 
-  for (const [planet, { attackers, defenders }] of near) {
+  for (const [planet, { attackers, defenders }] of nearby) {
     attackers.sort((a, b) => distSq(a, planet) - distSq(b, planet));
 
     for (const attacker of attackers) {
@@ -105,6 +107,16 @@ function assignDefenders() {
   }
 }
 
+function blockerFor(attacker: Unit, planet: Planet): Unit | undefined {
+  let fallback: Unit | undefined;
+  for (const d of nearby.get(planet)?.defenders ?? []) {
+    if (d.dead || d.mode !== 'orbit' || d.owner === attacker.owner) continue;
+    if (d.target === attacker) return d;
+    fallback ??= d;
+  }
+  return fallback;
+}
+
 function distSq(a: { x: number; y: number }, b: { x: number; y: number }) {
   return (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 }
@@ -116,6 +128,7 @@ function moveUnit(unit: Unit, dt: number) {
   const p = unit.planet;
 
   if (unit.mode === 'attack' && p.owner === unit.owner) unit.mode = 'orbit';
+  if (unit.mode === 'orbit' && p.owner !== unit.owner && p.owner !== 'neutral') unit.mode = 'attack';
 
   let goalX = p.x;
   let goalY = p.y;
@@ -138,7 +151,9 @@ function moveUnit(unit: Unit, dt: number) {
   const dist = Math.hypot(dx, dy);
 
   if (unit.mode !== 'orbit' && dist <= p.radius) {
-    hitPlanet(p, unit.owner);
+    const blocker = unit.mode === 'attack' ? blockerFor(unit, p) : undefined;
+    if (blocker) kill(blocker);
+    else hitPlanet(p, unit.owner);
     kill(unit);
     return;
   }
