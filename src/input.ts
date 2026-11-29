@@ -1,4 +1,4 @@
-import { canvas, toWorld } from './view';
+import { canvas, toWorld, view } from './view';
 import { world, type Planet } from './world';
 import { send, spendDotsOn } from './commands';
 import { CLICK_SLOP, DOUBLE_CLICK_MS } from './config';
@@ -11,25 +11,33 @@ export const pointer = {
 let lastClick: { time: number; planet?: Planet } = { time: 0 };
 
 export function setupInput() {
-  canvas.addEventListener('mousedown', (e) => {
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary) return;
     pointer.dragStart = toWorld(e.clientX, e.clientY);
+    pointer.mouse = pointer.dragStart; // touch has no hover, so mouse would be stale
   });
 
   // On window, not canvas: a release outside the canvas must still end the drag.
-  window.addEventListener('mousemove', (e) => {
+  window.addEventListener('pointermove', (e) => {
+    if (!e.isPrimary) return;
     pointer.mouse = toWorld(e.clientX, e.clientY);
   });
 
-  window.addEventListener('mouseup', (e) => {
+  window.addEventListener('pointerup', (e) => {
+    if (!e.isPrimary) return;
     const start = pointer.dragStart;
     if (!start) return;
     const end = toWorld(e.clientX, e.clientY);
     const dragged = Math.hypot(end.x - start.x, end.y - start.y);
-    if (dragged < CLICK_SLOP) {
+    if (dragged * view.scale < CLICK_SLOP) {
       handleClick(end.x, end.y);
     } else {
       selectInCircle(start.x, start.y, dragged);
     }
+    pointer.dragStart = null;
+  });
+
+  window.addEventListener('pointercancel', () => {
     pointer.dragStart = null;
   });
 }

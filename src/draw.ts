@@ -140,7 +140,7 @@ function drawSelectionCircle() {
   const start = pointer.dragStart;
   if (!start) return;
   const r = Math.hypot(pointer.mouse.x - start.x, pointer.mouse.y - start.y);
-  if (r < CLICK_SLOP) return;
+  if (r * view.scale < CLICK_SLOP) return;
 
   ctx.beginPath();
   ctx.arc(start.x, start.y, r, 0, Math.PI * 2);

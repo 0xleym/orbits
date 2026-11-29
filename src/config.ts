@@ -18,7 +18,7 @@ export const SPAWN_RATE = [2, 3, 4, 6]; // dots/s
 export const BOOST_DOWNTIME = 6; // seconds
 
 // Controls
-export const CLICK_SLOP = 5; // world units
+export const CLICK_SLOP = 10; // screen pixels
 export const DOUBLE_CLICK_MS = 300;
 
 // Effects
