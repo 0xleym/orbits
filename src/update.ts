@@ -212,26 +212,46 @@ function hitPlanet(planet: Planet, who: Owner) {
 
 // --- Combat ---
 
-// Deliberately O(n²) for now.
+// Cells must be at least COMBAT_RANGE wide, or neighbouring cells miss pairs.
+const CELL = COMBAT_RANGE;
+
+function cellKey(cx: number, cy: number) {
+  return (cx + 4096) * 8192 + (cy + 4096);
+}
+
 function fight() {
-  const units = world.units;
-  const rangeSquared = COMBAT_RANGE * COMBAT_RANGE;
+  const grid = new Map<number, Unit[]>();
+  for (const u of world.units) {
+    const key = cellKey(Math.floor(u.x / CELL), Math.floor(u.y / CELL));
+    const cell = grid.get(key);
+    if (cell) cell.push(u);
+    else grid.set(key, [u]);
+  }
 
-  for (let i = 0; i < units.length; i++) {
-    const a = units[i];
+  for (const a of world.units) {
     if (a.dead) continue;
+    const b = enemyInRange(a, grid);
+    if (b) {
+      kill(a);
+      kill(b);
+    }
+  }
+}
 
-    for (let j = i + 1; j < units.length; j++) {
-      const b = units[j];
-      if (b.dead || b.owner === a.owner) continue;
+function enemyInRange(a: Unit, grid: Map<number, Unit[]>): Unit | undefined {
+  const rangeSquared = COMBAT_RANGE * COMBAT_RANGE;
+  const cx = Math.floor(a.x / CELL);
+  const cy = Math.floor(a.y / CELL);
 
-      const dx = a.x - b.x;
-      const dy = a.y - b.y;
-      if (dx * dx + dy * dy <= rangeSquared) {
-        kill(a);
-        kill(b);
-        break;
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      const cell = grid.get(cellKey(cx + dx, cy + dy));
+      if (!cell) continue;
+      for (const b of cell) {
+        if (b.dead || b.owner === a.owner) continue;
+        if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= rangeSquared) return b;
       }
     }
   }
+  return undefined;
 }
