@@ -36,7 +36,7 @@ export function update(dt: number) {
   world.sparks = world.sparks.filter((s) => s.age < SPARK_LIFE);
 }
 
-function spawnUnit(planet: Planet) {
+export function spawnUnit(planet: Planet) {
   const angle = Math.random() * Math.PI * 2;
   world.units.push({
     owner: planet.owner,

@@ -1,10 +1,10 @@
 import { setupInput } from './input';
-import { update } from './update';
 import { draw } from './draw';
-import { createAI, BALANCED } from './ai';
+import { LEVELS } from './levels';
+import { startLevel, updateGame } from './game';
 
 setupInput();
-const enemy = createAI('enemy', BALANCED);
+startLevel(LEVELS[0]);
 
 let last = performance.now();
 
@@ -13,8 +13,7 @@ function frame(now: number) {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
 
-  enemy.update(dt);
-  update(dt);
+  updateGame(dt);
   draw(dt);
   requestAnimationFrame(frame);
 }

@@ -1,0 +1,28 @@
+{
+  "name": "First Light",
+  "ai": "balanced",
+  "planets": [
+    {
+      "x": 250,
+      "y": 400,
+      "radius": 30,
+      "owner": "player"
+    },
+    {
+      "x": 950,
+      "y": 400,
+      "radius": 30,
+      "owner": "enemy"
+    },
+    {
+      "x": 600,
+      "y": 200,
+      "radius": 20
+    },
+    {
+      "x": 600,
+      "y": 600,
+      "radius": 20
+    }
+  ]
+}

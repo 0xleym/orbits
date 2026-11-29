@@ -9,12 +9,11 @@ export interface Personality {
   upgradeReserve: number; // dots that must stay home after an upgrade
 }
 
-export const BALANCED: Personality = {
-  thinkEvery: 1.5,
-  attackMargin: 1.3,
-  commitLimit: 0.8,
-  upgradeReserve: 40,
-};
+export const PERSONALITIES = {
+  balanced: { thinkEvery: 1.5, attackMargin: 1.3, commitLimit: 0.8, upgradeReserve: 40 },
+} satisfies Record<string, Personality>;
+
+export type AiName = keyof typeof PERSONALITIES;
 
 const DISTANCE_COST = 1 / 20; // 20 world units of distance weigh like one defender
 

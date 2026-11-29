@@ -62,12 +62,7 @@ export function orbitDistance(planet: Planet) {
 
 // Must stay an object: other modules reassign its arrays.
 export const world = {
-  planets: [
-    makePlanet(250, 400, 30, 'player'),
-    makePlanet(950, 400, 30, 'enemy'),
-    makePlanet(600, 200, 20, 'neutral'),
-    makePlanet(600, 600, 20, 'neutral'),
-  ],
+  planets: [] as Planet[],
   units: [] as Unit[],
   sparks: [] as Spark[],
 };
