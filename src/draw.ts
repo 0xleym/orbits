@@ -1,5 +1,5 @@
 // Read-only: never mutate world here.
-import { ctx, view } from './view';
+import { ctx, view, worldTransform } from './view';
 import { world, type Planet } from './world';
 import { pointer } from './input';
 import { drawHud } from './hud';
@@ -44,8 +44,7 @@ export function draw(dt: number) {
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   drawBackground();
 
-  const s = view.dpr * view.scale;
-  ctx.setTransform(s, 0, 0, s, view.dpr * view.offsetX, view.dpr * view.offsetY);
+  ctx.setTransform(...worldTransform());
 
   for (const planet of world.planets) drawPlanet(planet);
 
