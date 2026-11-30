@@ -7,6 +7,7 @@ import { game } from './game';
 export const pointer = {
   dragStart: null as { x: number; y: number } | null,
   mouse: { x: 0, y: 0 },
+  drags: 0,
 };
 
 let lastClick: { time: number; planet?: Planet } = { time: 0 };
@@ -35,6 +36,7 @@ export function setupInput() {
       handleClick(end.x, end.y);
     } else {
       selectInCircle(start.x, start.y, dragged);
+      pointer.drags++;
     }
   });
 

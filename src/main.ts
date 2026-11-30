@@ -2,6 +2,7 @@ import { setupInput } from './input';
 import { draw } from './draw';
 import { showLevels, updateGame } from './game';
 import { syncScreens } from './menu';
+import { syncTutorial } from './tutorial';
 
 setupInput();
 showLevels();
@@ -16,6 +17,7 @@ function frame(now: number) {
   updateGame(dt);
   draw(dt);
   syncScreens();
+  syncTutorial();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
