@@ -2,7 +2,7 @@ import { canvas, toWorld, view } from './view';
 import { world, type Planet } from './world';
 import { send, spendDotsOn } from './commands';
 import { CLICK_SLOP, DOUBLE_CLICK_MS } from './config';
-import { game } from './game';
+import { game, pause, resume } from './game';
 
 export const pointer = {
   dragStart: null as { x: number; y: number } | null,
@@ -42,6 +42,16 @@ export function setupInput() {
 
   window.addEventListener('pointercancel', () => {
     pointer.dragStart = null;
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' && e.key.toLowerCase() !== 'p') return;
+    if (game.status === 'playing') pause();
+    else if (game.status === 'paused') resume();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause();
   });
 }
 

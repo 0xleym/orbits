@@ -5,7 +5,7 @@ import { PLANET_HEALTH } from './config';
 import { recordWin } from './progress';
 import type { Level } from './levels';
 
-export type Status = 'menu' | 'playing' | 'won' | 'lost';
+export type Status = 'menu' | 'playing' | 'paused' | 'won' | 'lost';
 
 export const game = {
   status: 'menu' as Status,
@@ -44,7 +44,16 @@ export function startLevel(level: Level) {
   game.round++;
 }
 
+export function pause() {
+  if (game.status === 'playing') game.status = 'paused';
+}
+
+export function resume() {
+  if (game.status === 'paused') game.status = 'playing';
+}
+
 export function updateGame(dt: number) {
+  if (game.status === 'paused') return;
   if (game.status === 'playing') {
     game.time += dt;
     game.enemy?.update(dt);

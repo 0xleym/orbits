@@ -1,14 +1,19 @@
 import './menu.css';
-import { game, showLevels, startLevel } from './game';
+import { game, pause, resume, showLevels, startLevel } from './game';
 import { LEVELS } from './levels';
 import { bestTime } from './progress';
 
 const levels = overlay();
 const end = overlay();
+const paused = overlay();
 const back = button('‹ Levels', showLevels);
 back.classList.add('back');
 back.hidden = true;
-document.body.append(levels, end, back);
+const pauseButton = button('', pause);
+pauseButton.classList.add('pause-btn');
+pauseButton.setAttribute('aria-label', 'Pause');
+pauseButton.hidden = true;
+document.body.append(levels, end, paused, back, pauseButton);
 
 let shownFor = '';
 
@@ -19,10 +24,31 @@ export function syncScreens() {
 
   levels.hidden = game.status !== 'menu';
   end.hidden = game.status !== 'won' && game.status !== 'lost';
+  paused.hidden = game.status !== 'paused';
   back.hidden = game.status !== 'playing';
+  pauseButton.hidden = game.status !== 'playing';
 
   if (!levels.hidden) renderLevels();
   if (!end.hidden) renderEnd();
+  if (!paused.hidden) renderPaused();
+}
+
+function renderPaused() {
+  const level = game.level!;
+  const buttons = el('div', 'buttons');
+  buttons.append(
+    button('Resume', resume, true),
+    button('Restart', () => startLevel(level)),
+    button('Levels', showLevels),
+  );
+
+  const panel = el('div', 'panel');
+  panel.append(
+    el('h1', 'title', 'Paused'),
+    el('p', 'detail', `${LEVELS.indexOf(level) + 1}. ${level.name} · ${formatTime(game.time)}`),
+    buttons,
+  );
+  paused.replaceChildren(panel);
 }
 
 function renderLevels() {
