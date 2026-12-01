@@ -3,6 +3,7 @@ import { ctx, view, worldTransform } from './view';
 import { world, maxHealth, claimCost, type Planet } from './world';
 import { pointer } from './input';
 import { drawHud } from './hud';
+import { drawStars } from './starfield';
 import { game } from './game';
 import { COLORS, SELECTED_COLOR, BACKGROUND, rgba } from './colors';
 import {
@@ -32,17 +33,10 @@ const DOT_SPRITES = {
   selected: makeGlowSprite(SELECTED_COLOR),
 };
 
-// x and y are fractions of the window, not pixels.
-const stars = Array.from({ length: 180 }, () => ({
-  x: Math.random(),
-  y: Math.random(),
-  size: Math.random() < 0.9 ? 1 : 1.5,
-  alpha: 0.1 + Math.random() * 0.4,
-}));
-
 export function draw(dt: number) {
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   drawBackground();
+  drawStars(dt);
 
   ctx.setTransform(...worldTransform());
 
@@ -79,13 +73,6 @@ function drawBackground() {
   bg.addColorStop(1, '#05070b');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
-
-  ctx.fillStyle = '#ffffff';
-  for (const s of stars) {
-    ctx.globalAlpha = s.alpha;
-    ctx.fillRect(s.x * w, s.y * h, s.size, s.size);
-  }
-  ctx.globalAlpha = 1;
 }
 
 function drawPlanet(planet: Planet) {

@@ -31,3 +31,7 @@ export const PULSE_TIME = 0.7; // seconds
 export const HUD_EASE = 4;
 export const GROW_RATE = 5;
 export const BOOST_GLOW_SECONDS = 3; // one slow swell of a boosted planet's glow
+export const STAR_DRIFT = 0.02; // depth per second the background stars fly toward you
+export const WARP_IN = 60; // star speed multiplier when a level starts
+export const WARP_OUT = 30; // and when you win
+export const WARP_FADE = 2; // how fast a warp settles back to the drift, per second
