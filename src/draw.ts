@@ -6,7 +6,7 @@ import { drawHud } from './hud';
 import { game } from './game';
 import { COLORS, SELECTED_COLOR, BACKGROUND, rgba } from './colors';
 import {
-  DOT_SIZE, FADE_IN, SPARK_LIFE, CLICK_SLOP, PLANET_HEALTH, BOOST_DOWNTIME, UPGRADE_COST,
+  DOT_SIZE, FADE_IN, SPARK_LIFE, CLICK_SLOP, BOOST_GLOW_SECONDS, PLANET_HEALTH, BOOST_DOWNTIME, UPGRADE_COST, MAX_LEVEL,
 } from './config';
 
 function makeGlowSprite(color: string): HTMLCanvasElement {
@@ -93,13 +93,17 @@ function drawPlanet(planet: Planet) {
   const color = COLORS[planet.owner];
   const owned = planet.owner !== 'neutral';
 
+  const boosted = planet.level === MAX_LEVEL && planet.downtime <= 0;
+  const glow = boosted ? breathe(performance.now() / 1000 + x * 0.002) : 0;
+  const haloRadius = radius * (2.5 + glow * 0.3);
+
   ctx.globalCompositeOperation = 'lighter';
-  const halo = ctx.createRadialGradient(x, y, radius * 0.8, x, y, radius * 2.5);
-  halo.addColorStop(0, rgba(color, owned ? 0.35 : 0.1));
+  const halo = ctx.createRadialGradient(x, y, radius * 0.8, x, y, haloRadius);
+  halo.addColorStop(0, rgba(color, (owned ? 0.35 : 0.1) + glow * 0.1));
   halo.addColorStop(1, rgba(color, 0));
   ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(x, y, radius * 2.5, 0, Math.PI * 2);
+  ctx.arc(x, y, haloRadius, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
 
@@ -134,6 +138,10 @@ function drawPlanet(planet: Planet) {
     const rippleColor = owned ? color : '#ffffff';
     drawRing(x, y, radius + 5 + grow * 35, 1, rgba(rippleColor, planet.pulse * 0.7), 2);
   }
+}
+
+function breathe(seconds: number) {
+  return (1 - Math.cos((seconds / BOOST_GLOW_SECONDS) * Math.PI * 2)) / 2;
 }
 
 function drawSelectionCircle() {

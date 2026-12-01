@@ -1,5 +1,5 @@
 // The only way either side moves dots: the AI must not bypass these.
-import { world, orbitDistance, type Planet, type Unit } from './world';
+import { world, orbitGap, type Planet, type Unit } from './world';
 import { PLANET_HEALTH, MAX_LEVEL, UPGRADE_COST } from './config';
 
 export function send(group: Unit[], target: Planet) {
@@ -7,7 +7,7 @@ export function send(group: Unit[], target: Planet) {
     u.planet = target;
     u.mode = target.owner === u.owner ? 'orbit' : 'attack';
     u.angle = Math.atan2(u.y - target.y, u.x - target.x);
-    u.distance = orbitDistance(target);
+    u.gap = orbitGap();
   }
 }
 

@@ -1,11 +1,11 @@
-import { PLANET_HEALTH } from './config';
+import { PLANET_HEALTH, PLANET_RADIUS } from './config';
 
 export type Owner = 'player' | 'enemy' | 'neutral';
 
 export interface Planet {
   x: number;
   y: number;
-  radius: number;
+  radius: number; // eases toward radiusFor(level)
   owner: Owner;
   health: number; // owned: hits it can take; grey: claim progress
   capturer: Owner | null; // grey planets only
@@ -28,7 +28,7 @@ export interface Unit {
   vx: number; // world units/s
   vy: number;
   angle: number; // orbit slot, radians
-  distance: number; // orbit slot radius
+  gap: number; // orbit slot height above the planet's surface
   spin: number; // radians/s
   target: Unit | null; // defenders only: the attacker it's intercepting
   age: number; // seconds
@@ -43,12 +43,16 @@ export interface Spark {
   age: number;
 }
 
-export function makePlanet(x: number, y: number, radius: number, owner: Owner): Planet {
+export function radiusFor(level: number) {
+  return PLANET_RADIUS[Math.min(level, PLANET_RADIUS.length) - 1];
+}
+
+export function makePlanet(x: number, y: number, owner: Owner, level = 1): Planet {
   return {
-    x, y, radius, owner,
+    x, y, owner, level,
+    radius: radiusFor(level),
     health: owner === 'neutral' ? 0 : PLANET_HEALTH,
     capturer: null,
-    level: 1,
     upgradeProgress: 0,
     downtime: 0,
     spawnTimer: 0,
@@ -56,8 +60,8 @@ export function makePlanet(x: number, y: number, radius: number, owner: Owner): 
   };
 }
 
-export function orbitDistance(planet: Planet) {
-  return planet.radius + 20 + Math.random() * 25; // clears the level rings
+export function orbitGap() {
+  return 20 + Math.random() * 25; // clears the level rings
 }
 
 // Must stay an object: other modules reassign its arrays.

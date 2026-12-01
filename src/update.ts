@@ -1,12 +1,13 @@
-import { world, orbitDistance, type Owner, type Planet, type Unit } from './world';
+import { world, orbitGap, radiusFor, type Owner, type Planet, type Unit } from './world';
 import {
   ORBIT_SPEED, FLY_SPEED, TURN_RATE, PLANET_HEALTH, COMBAT_RANGE, DEFEND_RADIUS,
-  MAX_LEVEL, UPGRADE_COST, SPAWN_RATE, BOOST_DOWNTIME, SPARK_LIFE, PULSE_TIME,
+  MAX_LEVEL, UPGRADE_COST, SPAWN_RATE, BOOST_DOWNTIME, SPARK_LIFE, PULSE_TIME, GROW_RATE,
 } from './config';
 
 export function update(dt: number) {
   for (const planet of world.planets) {
     planet.pulse = Math.max(0, planet.pulse - dt / PULSE_TIME);
+    planet.radius += (radiusFor(planet.level) - planet.radius) * (1 - Math.exp(-GROW_RATE * dt));
 
     if (planet.owner === 'neutral') continue;
 
@@ -47,7 +48,7 @@ export function spawnUnit(planet: Planet) {
     vx: 0,
     vy: 0,
     angle,
-    distance: orbitDistance(planet),
+    gap: orbitGap(),
     spin: ORBIT_SPEED * (0.7 + Math.random() * 0.6),
     target: null,
     age: 0,
@@ -139,11 +140,12 @@ function moveUnit(unit: Unit, dt: number) {
     goalY = t.y + t.vy * meetIn;
   } else if (unit.mode === 'orbit') {
     // The slot stays put until we arrive.
-    if (Math.hypot(unit.x - p.x, unit.y - p.y) < unit.distance + 30) {
+    const slot = p.radius + unit.gap;
+    if (Math.hypot(unit.x - p.x, unit.y - p.y) < slot + 30) {
       unit.angle += unit.spin * dt;
     }
-    goalX = p.x + Math.cos(unit.angle) * unit.distance;
-    goalY = p.y + Math.sin(unit.angle) * unit.distance;
+    goalX = p.x + Math.cos(unit.angle) * slot;
+    goalY = p.y + Math.sin(unit.angle) * slot;
   }
 
   const dx = goalX - unit.x;

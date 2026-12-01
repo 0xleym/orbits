@@ -26,11 +26,7 @@ export function showLevels() {
 }
 
 export function startLevel(level: Level) {
-  world.planets = level.planets.map((spec) => {
-    const planet = makePlanet(spec.x, spec.y, spec.radius, spec.owner ?? 'neutral');
-    planet.level = spec.level ?? 1;
-    return planet;
-  });
+  world.planets = level.planets.map((spec) => makePlanet(spec.x, spec.y, spec.owner ?? 'neutral', spec.level ?? 1));
   world.units = [];
   world.sparks = [];
   level.planets.forEach((spec, i) => {

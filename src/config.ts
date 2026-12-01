@@ -8,6 +8,7 @@ export const TURN_RATE = 6;
 
 // Planets and combat
 export const PLANET_HEALTH = 40;
+export const PLANET_RADIUS = [20, 26, 32]; // world units at levels 1–3; the boost keeps level 3's size
 export const COMBAT_RANGE = 6;
 export const DEFEND_RADIUS = 150; // measured from the planet's surface
 
@@ -27,3 +28,5 @@ export const FADE_IN = 0.4; // seconds
 export const SPARK_LIFE = 0.35; // seconds
 export const PULSE_TIME = 0.7; // seconds
 export const HUD_EASE = 4;
+export const GROW_RATE = 5;
+export const BOOST_GLOW_SECONDS = 3; // one slow swell of a boosted planet's glow

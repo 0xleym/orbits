@@ -4,7 +4,6 @@ import { PERSONALITIES, type AiName } from './ai';
 export interface PlanetSpec {
   x: number;
   y: number;
-  radius: number;
   owner?: Owner; // default neutral
   level?: number; // default 1
   dots?: number; // starting dots, default 0
