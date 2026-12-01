@@ -204,7 +204,7 @@ function hitPlanet(planet: Planet, who: Owner) {
       planet.owner = 'neutral';
       planet.health = 0;
       planet.capturer = null;
-      planet.level = 1;
+      planet.level = planet.baseLevel;
       planet.upgradeProgress = 0;
       planet.downtime = 0;
       planet.pulse = 1;

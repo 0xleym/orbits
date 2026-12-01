@@ -10,6 +10,7 @@ export interface Planet {
   health: number; // owned: hits it can take; grey: claim progress
   capturer: Owner | null; // grey planets only
   level: number; // 4 is the boost
+  baseLevel: number; // the level it started the match at; it falls back to this
   upgradeProgress: number;
   downtime: number; // seconds of boost warm-up left
   spawnTimer: number;
@@ -50,6 +51,7 @@ export function radiusFor(level: number) {
 export function makePlanet(x: number, y: number, owner: Owner, level = 1): Planet {
   return {
     x, y, owner, level,
+    baseLevel: level,
     radius: radiusFor(level),
     health: owner === 'neutral' ? 0 : PLANET_HEALTH,
     capturer: null,
