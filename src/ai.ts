@@ -1,6 +1,5 @@
-import { world, type Owner, type Planet, type Unit } from './world';
+import { world, claimCost, type Owner, type Planet, type Unit } from './world';
 import { send, spendDotsOn, investNeed } from './commands';
-import { PLANET_HEALTH } from './config';
 
 export interface Personality {
   thinkEvery: number; // seconds
@@ -82,9 +81,9 @@ export function createAI(me: Owner, personality: Personality) {
 
     let cost = defenders;
     if (planet.owner === 'neutral') {
-      cost += planet.capturer === me ? PLANET_HEALTH - planet.health : PLANET_HEALTH + planet.health;
+      cost += planet.capturer === me ? claimCost(planet) - planet.health : claimCost(planet) + planet.health;
     } else {
-      cost += planet.health + PLANET_HEALTH;
+      cost += planet.health + claimCost(planet);
     }
     return cost - onTheWay;
   }

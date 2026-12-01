@@ -1,6 +1,6 @@
-import { world, orbitGap, radiusFor, type Owner, type Planet, type Unit } from './world';
+import { world, orbitGap, radiusFor, maxHealth, claimCost, type Owner, type Planet, type Unit } from './world';
 import {
-  ORBIT_SPEED, FLY_SPEED, TURN_RATE, PLANET_HEALTH, COMBAT_RANGE, DEFEND_RADIUS,
+  ORBIT_SPEED, FLY_SPEED, TURN_RATE, COMBAT_RANGE, DEFEND_RADIUS,
   MAX_LEVEL, UPGRADE_COST, SPAWN_RATE, BOOST_DOWNTIME, SPARK_LIFE, PULSE_TIME, GROW_RATE,
 } from './config';
 
@@ -184,12 +184,14 @@ function kill(unit: Unit) {
 
 function hitPlanet(planet: Planet, who: Owner) {
   if (planet.owner === who) {
-    if (planet.health < PLANET_HEALTH) {
+    if (planet.health < maxHealth(planet)) {
       planet.health += 1;
     } else if (planet.level < MAX_LEVEL) {
       planet.upgradeProgress += 1;
       if (planet.upgradeProgress >= UPGRADE_COST[planet.level - 1]) {
+        const before = maxHealth(planet);
         planet.level += 1;
+        planet.health += maxHealth(planet) - before;
         planet.upgradeProgress = 0;
         planet.pulse = 1;
         if (planet.level === MAX_LEVEL) planet.downtime = BOOST_DOWNTIME;
@@ -215,9 +217,9 @@ function hitPlanet(planet: Planet, who: Owner) {
   if (planet.capturer === null || planet.capturer === who) {
     planet.capturer = who;
     planet.health += 1;
-    if (planet.health >= PLANET_HEALTH) {
+    if (planet.health >= claimCost(planet)) {
       planet.owner = who;
-      planet.health = PLANET_HEALTH;
+      planet.health = maxHealth(planet);
       planet.capturer = null;
       planet.pulse = 1;
     }

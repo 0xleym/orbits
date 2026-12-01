@@ -1,7 +1,7 @@
 import { world, makePlanet, type Owner } from './world';
 import { update, spawnUnit } from './update';
 import { createAI, PERSONALITIES } from './ai';
-import { PLANET_HEALTH } from './config';
+import { CLAIM_COST } from './config';
 import { recordWin } from './progress';
 import type { Level } from './levels';
 
@@ -76,5 +76,5 @@ function isOut(owner: Owner) {
   if (world.planets.some((p) => p.owner === owner)) return false;
   let dots = 0;
   for (const u of world.units) if (u.owner === owner) dots++;
-  return dots < PLANET_HEALTH;
+  return dots < CLAIM_COST[0];
 }

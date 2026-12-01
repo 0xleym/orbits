@@ -1,6 +1,6 @@
 // The only way either side moves dots: the AI must not bypass these.
-import { world, orbitGap, type Planet, type Unit } from './world';
-import { PLANET_HEALTH, MAX_LEVEL, UPGRADE_COST } from './config';
+import { world, orbitGap, maxHealth, type Planet, type Unit } from './world';
+import { MAX_LEVEL, UPGRADE_COST } from './config';
 
 export function send(group: Unit[], target: Planet) {
   for (const u of group) {
@@ -12,7 +12,7 @@ export function send(group: Unit[], target: Planet) {
 }
 
 export function investNeed(planet: Planet): number {
-  const repair = PLANET_HEALTH - planet.health;
+  const repair = maxHealth(planet) - planet.health;
   const upgrade =
     planet.level < MAX_LEVEL ? UPGRADE_COST[planet.level - 1] - planet.upgradeProgress : 0;
   return repair + upgrade;

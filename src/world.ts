@@ -1,4 +1,4 @@
-import { PLANET_HEALTH, PLANET_RADIUS } from './config';
+import { MAX_HEALTH, CLAIM_COST, PLANET_RADIUS } from './config';
 
 export type Owner = 'player' | 'enemy' | 'neutral';
 
@@ -48,18 +48,28 @@ export function radiusFor(level: number) {
   return PLANET_RADIUS[Math.min(level, PLANET_RADIUS.length) - 1];
 }
 
+export function maxHealth(planet: Planet) {
+  return MAX_HEALTH[Math.min(planet.level, MAX_HEALTH.length) - 1];
+}
+
+export function claimCost(planet: Planet) {
+  return CLAIM_COST[Math.min(planet.baseLevel, CLAIM_COST.length) - 1];
+}
+
 export function makePlanet(x: number, y: number, owner: Owner, level = 1): Planet {
-  return {
+  const planet: Planet = {
     x, y, owner, level,
     baseLevel: level,
     radius: radiusFor(level),
-    health: owner === 'neutral' ? 0 : PLANET_HEALTH,
+    health: 0,
     capturer: null,
     upgradeProgress: 0,
     downtime: 0,
     spawnTimer: 0,
     pulse: 0,
   };
+  if (owner !== 'neutral') planet.health = maxHealth(planet);
+  return planet;
 }
 
 export function orbitGap() {

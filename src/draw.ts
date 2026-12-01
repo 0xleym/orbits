@@ -1,12 +1,12 @@
 // Read-only: never mutate world here.
 import { ctx, view, worldTransform } from './view';
-import { world, type Planet } from './world';
+import { world, maxHealth, claimCost, type Planet } from './world';
 import { pointer } from './input';
 import { drawHud } from './hud';
 import { game } from './game';
 import { COLORS, SELECTED_COLOR, BACKGROUND, rgba } from './colors';
 import {
-  DOT_SIZE, FADE_IN, SPARK_LIFE, CLICK_SLOP, BOOST_GLOW_SECONDS, PLANET_HEALTH, BOOST_DOWNTIME, UPGRADE_COST, MAX_LEVEL,
+  DOT_SIZE, FADE_IN, SPARK_LIFE, CLICK_SLOP, BOOST_GLOW_SECONDS, BOOST_DOWNTIME, UPGRADE_COST, MAX_LEVEL,
 } from './config';
 
 function makeGlowSprite(color: string): HTMLCanvasElement {
@@ -121,10 +121,10 @@ function drawPlanet(planet: Planet) {
 
   if (owned) {
     for (let i = 0; i < planet.level; i++) {
-      drawRing(x, y, radius + 5 + i * 4, planet.health / PLANET_HEALTH, rgba(color, 0.8), 1.5);
+      drawRing(x, y, radius + 5 + i * 4, planet.health / maxHealth(planet), rgba(color, 0.8), 1.5);
     }
   } else if (planet.capturer && planet.health > 0) {
-    drawRing(x, y, radius + 5, planet.health / PLANET_HEALTH, rgba(COLORS[planet.capturer], 0.8), 1.5);
+    drawRing(x, y, radius + 5, planet.health / claimCost(planet), rgba(COLORS[planet.capturer], 0.8), 1.5);
   }
 
   if (planet.downtime > 0) {

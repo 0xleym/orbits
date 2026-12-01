@@ -1,6 +1,6 @@
 {
   "name": "Twin Suns",
-  "ai": "balanced",
+  "ai": "defensive",
   "planets": [
     {
       "x": 220,

@@ -7,7 +7,8 @@ export const FLY_SPEED = 120; // world units/s
 export const TURN_RATE = 6;
 
 // Planets and combat
-export const PLANET_HEALTH = 40;
+export const MAX_HEALTH = [80, 100, 120]; // hits a planet takes at levels 1–3; the boost keeps level 3's
+export const CLAIM_COST = [40, 60, 80]; // dots to claim a grey planet, by its starting level
 export const PLANET_RADIUS = [20, 26, 32]; // world units at levels 1–3; the boost keeps level 3's size
 export const COMBAT_RANGE = 6;
 export const DEFEND_RADIUS = 150; // measured from the planet's surface
