@@ -1,6 +1,6 @@
 import './menu.css';
 import { game, pause, resume, showLevels, startLevel } from './game';
-import { LEVELS } from './levels';
+import { LEVELS, PACKS } from './levels';
 import { bestTime } from './progress';
 
 const levels = overlay();
@@ -16,11 +16,13 @@ pauseButton.hidden = true;
 document.body.append(levels, end, paused, back, pauseButton);
 
 let shownFor = '';
+let pack: string | null = null;
 
 export function syncScreens() {
   const key = `${game.status}:${game.round}`;
   if (key === shownFor) return;
   shownFor = key;
+  if (game.level) pack = game.level.pack;
 
   levels.hidden = game.status !== 'menu';
   end.hidden = game.status !== 'won' && game.status !== 'lost';
@@ -52,10 +54,24 @@ function renderPaused() {
 }
 
 function renderLevels() {
+  pack ??= LEVELS.find((level, i) => isUnlocked(i) && bestTime(level.id) === undefined)?.pack ?? PACKS[0];
+
+  const tabs = el('div', 'tabs');
+  for (const name of PACKS) {
+    const tab = button(name, () => {
+      pack = name;
+      renderLevels();
+    });
+    tab.classList.add('tab');
+    tab.classList.toggle('active', name === pack);
+    tabs.append(tab);
+  }
+
   const grid = el('div', 'grid');
   LEVELS.forEach((level, i) => {
+    if (level.pack !== pack) return;
     const best = bestTime(level.id);
-    const unlocked = i === 0 || bestTime(LEVELS[i - 1].id) !== undefined;
+    const unlocked = isUnlocked(i);
 
     const tile = el('button', best === undefined ? 'tile' : 'tile beaten');
     tile.disabled = !unlocked;
@@ -69,8 +85,12 @@ function renderLevels() {
   });
 
   const panel = el('div', 'panel wide');
-  panel.append(el('h1', 'logo', 'Orbits'), el('p', 'detail', 'Choose a level'), grid);
+  panel.append(el('h1', 'logo', 'Orbits'), el('p', 'detail', 'Choose a level'), tabs, grid);
   levels.replaceChildren(panel);
+}
+
+function isUnlocked(index: number) {
+  return index === 0 || bestTime(LEVELS[index - 1].id) !== undefined;
 }
 
 function renderEnd() {

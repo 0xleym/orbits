@@ -11,17 +11,31 @@ export interface PlanetSpec {
 
 export interface Level {
   id: string; // file name without .json
+  pack: string; // from the folder name
   name: string;
   ai: AiName;
   planets: PlanetSpec[];
 }
 
-const files = import.meta.glob<Omit<Level, 'id'>>('./levels/*.json', { eager: true, import: 'default' });
+const files = import.meta.glob<Omit<Level, 'id' | 'pack'>>('./levels/*/*.json', { eager: true, import: 'default' });
 
-// Play order is file-name order; names must start with the level number.
+// Play order is folder then file name; both must start with their number.
 export const LEVELS: Level[] = Object.entries(files)
-  .sort(([a], [b]) => a.localeCompare(b))
-  .map(([path, data]) => check({ ...data, id: path.slice('./levels/'.length, -'.json'.length) }));
+  .sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
+  .map(([path, data]) => {
+    const [folder, file] = path.split('/').slice(-2);
+    return check({ ...data, id: file.slice(0, -'.json'.length), pack: packName(folder) });
+  });
+
+export const PACKS = [...new Set(LEVELS.map((level) => level.pack))];
+
+function packName(folder: string) {
+  return folder
+    .replace(/^\d+-/, '')
+    .split('-')
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join(' ');
+}
 
 function check(level: Level): Level {
   const owners = level.planets.map((p) => p.owner ?? 'neutral');
