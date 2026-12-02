@@ -7,6 +7,7 @@ import { bestTime } from './progress';
 const touch = matchMedia('(pointer: coarse)').matches;
 const tap = touch ? 'tap' : 'click';
 const Tap = touch ? 'Tap' : 'Click';
+const HINT_SECONDS = 8;
 
 const STEPS: { text: string; done: () => boolean }[] = [
   {
@@ -47,22 +48,31 @@ let step = 0;
 let dragsAtStep = 0;
 
 export function syncTutorial() {
-  const first = LEVELS[0];
-  const active = game.status === 'playing' && game.level === first && bestTime(first.id) === undefined;
-  hint.hidden = !active;
-  if (!active) return;
+  const level = game.status === 'playing' ? game.level : null;
 
-  if (game.round !== round) {
-    round = game.round;
-    show(0);
+  if (level && level === LEVELS[0] && bestTime(level.id) === undefined) {
+    hint.hidden = false;
+    hint.style.opacity = '';
+    if (game.round !== round) goTo(0);
+    else if (STEPS[step].done()) goTo(step + 1);
+  } else if (level?.hint && game.time < HINT_SECONDS) {
+    hint.hidden = false;
+    hint.style.opacity = String(Math.min(1, HINT_SECONDS - game.time));
+    if (game.round !== round) show(level.hint);
+  } else {
+    hint.hidden = true;
   }
-  if (STEPS[step].done()) show(step + 1);
+  round = game.round;
 }
 
-function show(index: number) {
+function goTo(index: number) {
   step = Math.min(index, STEPS.length - 1);
   dragsAtStep = pointer.drags;
-  hint.textContent = STEPS[step].text;
+  show(STEPS[step].text);
+}
+
+function show(text: string) {
+  hint.textContent = text;
   hint.style.animation = 'none';
   void hint.offsetWidth; // forces a reflow so the fade-in restarts
   hint.style.animation = '';

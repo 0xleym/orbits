@@ -15,6 +15,7 @@ export interface Level {
   pack: string; // from the folder name
   name: string;
   ai: AiName;
+  hint?: string;
   sun?: { x: number; y: number };
   planets: PlanetSpec[];
 }

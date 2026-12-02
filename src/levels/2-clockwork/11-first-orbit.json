@@ -1,0 +1,52 @@
+{
+  "name": "First Orbit",
+  "ai": "defensive",
+  "hint": "Planets move now: strike when your target swings close",
+  "sun": {
+    "x": 600,
+    "y": 400
+  },
+  "planets": [
+    {
+      "x": 110,
+      "y": 400,
+      "owner": "player"
+    },
+    {
+      "x": 1090,
+      "y": 400,
+      "owner": "enemy"
+    },
+    {
+      "x": 260,
+      "y": 170
+    },
+    {
+      "x": 260,
+      "y": 630
+    },
+    {
+      "x": 940,
+      "y": 170
+    },
+    {
+      "x": 940,
+      "y": 630
+    },
+    {
+      "x": 600,
+      "y": 200,
+      "lap": 60
+    },
+    {
+      "x": 773,
+      "y": 500,
+      "lap": 60
+    },
+    {
+      "x": 427,
+      "y": 500,
+      "lap": 60
+    }
+  ]
+}
