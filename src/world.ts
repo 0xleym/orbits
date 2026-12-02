@@ -15,6 +15,17 @@ export interface Planet {
   downtime: number; // seconds of boost warm-up left
   spawnTimer: number;
   pulse: number; // 1 → 0 after a capture or level-up
+  vx: number; // world units/s
+  vy: number;
+  orbit: Orbit | null;
+}
+
+export interface Orbit {
+  x: number; // the sun it circles
+  y: number;
+  distance: number;
+  angle: number; // radians
+  spin: number; // radians/s
 }
 
 // spend: diving into its own planet to pay for repair or upgrade
@@ -67,9 +78,22 @@ export function makePlanet(x: number, y: number, owner: Owner, level = 1): Plane
     downtime: 0,
     spawnTimer: 0,
     pulse: 0,
+    vx: 0,
+    vy: 0,
+    orbit: null,
   };
   if (owner !== 'neutral') planet.health = maxHealth(planet);
   return planet;
+}
+
+export function makeOrbit(sun: { x: number; y: number }, x: number, y: number, lap: number): Orbit {
+  return {
+    x: sun.x,
+    y: sun.y,
+    distance: Math.hypot(x - sun.x, y - sun.y),
+    angle: Math.atan2(y - sun.y, x - sun.x),
+    spin: (Math.PI * 2) / lap,
+  };
 }
 
 export function orbitGap() {

@@ -1,4 +1,6 @@
-import { world, orbitGap, radiusFor, maxHealth, claimCost, type Owner, type Planet, type Unit } from './world';
+import {
+  world, orbitGap, radiusFor, maxHealth, claimCost, type Orbit, type Owner, type Planet, type Unit,
+} from './world';
 import {
   ORBIT_SPEED, FLY_SPEED, TURN_RATE, COMBAT_RANGE, DEFEND_RADIUS,
   MAX_LEVEL, UPGRADE_COST, SPAWN_RATE, BOOST_DOWNTIME, SPARK_LIFE, PULSE_TIME, GROW_RATE,
@@ -6,6 +8,7 @@ import {
 
 export function update(dt: number) {
   for (const planet of world.planets) {
+    if (planet.orbit) circle(planet, planet.orbit, dt);
     planet.pulse = Math.max(0, planet.pulse - dt / PULSE_TIME);
     planet.radius += (radiusFor(planet.level) - planet.radius) * (1 - Math.exp(-GROW_RATE * dt));
 
@@ -55,6 +58,16 @@ export function spawnUnit(planet: Planet) {
     selected: false,
     dead: false,
   });
+}
+
+function circle(planet: Planet, orbit: Orbit, dt: number) {
+  orbit.angle += orbit.spin * dt;
+  const cos = Math.cos(orbit.angle);
+  const sin = Math.sin(orbit.angle);
+  planet.x = orbit.x + cos * orbit.distance;
+  planet.y = orbit.y + sin * orbit.distance;
+  planet.vx = -sin * orbit.distance * orbit.spin;
+  planet.vy = cos * orbit.distance * orbit.spin;
 }
 
 // --- Defenders ---
@@ -133,6 +146,7 @@ function moveUnit(unit: Unit, dt: number) {
 
   let goalX = p.x;
   let goalY = p.y;
+  let arrived = false;
   if (unit.target) {
     const t = unit.target;
     const meetIn = Math.hypot(t.x - unit.x, t.y - unit.y) / (FLY_SPEED * 2); // assumes a head-on approach
@@ -141,9 +155,8 @@ function moveUnit(unit: Unit, dt: number) {
   } else if (unit.mode === 'orbit') {
     // The slot stays put until we arrive.
     const slot = p.radius + unit.gap;
-    if (Math.hypot(unit.x - p.x, unit.y - p.y) < slot + 30) {
-      unit.angle += unit.spin * dt;
-    }
+    arrived = Math.hypot(unit.x - p.x, unit.y - p.y) < slot + 30;
+    if (arrived) unit.angle += unit.spin * dt;
     goalX = p.x + Math.cos(unit.angle) * slot;
     goalY = p.y + Math.sin(unit.angle) * slot;
   }
@@ -162,8 +175,12 @@ function moveUnit(unit: Unit, dt: number) {
 
   const settling = unit.mode === 'orbit' && !unit.target;
   const speed = settling ? Math.min(FLY_SPEED, dist * 3) : FLY_SPEED;
-  const wantVx = dist > 0 ? (dx / dist) * speed : 0;
-  const wantVy = dist > 0 ? (dy / dist) * speed : 0;
+  let wantVx = dist > 0 ? (dx / dist) * speed : 0;
+  let wantVy = dist > 0 ? (dy / dist) * speed : 0;
+  if (arrived) {
+    wantVx += p.vx;
+    wantVy += p.vy;
+  }
 
   const ease = 1 - Math.exp(-TURN_RATE * dt); // frame-rate independent
   unit.vx += (wantVx - unit.vx) * ease;

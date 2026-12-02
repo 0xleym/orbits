@@ -7,6 +7,7 @@ export interface PlanetSpec {
   owner?: Owner; // default neutral
   level?: number; // default 1
   dots?: number; // starting dots, default 0
+  lap?: number; // seconds per circle around the sun; negative circles the other way
 }
 
 export interface Level {
@@ -14,6 +15,7 @@ export interface Level {
   pack: string; // from the folder name
   name: string;
   ai: AiName;
+  sun?: { x: number; y: number };
   planets: PlanetSpec[];
 }
 
@@ -44,6 +46,9 @@ function check(level: Level): Level {
   }
   if (!(level.ai in PERSONALITIES)) {
     throw new Error(`${level.id}: unknown ai "${level.ai}"`);
+  }
+  if (!level.sun && level.planets.some((p) => p.lap)) {
+    throw new Error(`${level.id}: planets with a lap need a sun`);
   }
   return level;
 }

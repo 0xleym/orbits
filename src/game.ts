@@ -1,4 +1,4 @@
-import { world, makePlanet, type Owner } from './world';
+import { world, makePlanet, makeOrbit, type Owner } from './world';
 import { update, spawnUnit } from './update';
 import { createAI, PERSONALITIES } from './ai';
 import { CLAIM_COST } from './config';
@@ -26,7 +26,11 @@ export function showLevels() {
 }
 
 export function startLevel(level: Level) {
-  world.planets = level.planets.map((spec) => makePlanet(spec.x, spec.y, spec.owner ?? 'neutral', spec.level ?? 1));
+  world.planets = level.planets.map((spec) => {
+    const planet = makePlanet(spec.x, spec.y, spec.owner ?? 'neutral', spec.level ?? 1);
+    if (spec.lap && level.sun) planet.orbit = makeOrbit(level.sun, spec.x, spec.y, spec.lap);
+    return planet;
+  });
   world.units = [];
   world.sparks = [];
   level.planets.forEach((spec, i) => {

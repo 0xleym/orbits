@@ -5,7 +5,7 @@ import { pointer } from './input';
 import { drawHud } from './hud';
 import { drawStars } from './starfield';
 import { game } from './game';
-import { COLORS, SELECTED_COLOR, BACKGROUND, rgba } from './colors';
+import { COLORS, SELECTED_COLOR, BACKGROUND, SUN_COLOR, rgba } from './colors';
 import {
   DOT_SIZE, FADE_IN, SPARK_LIFE, CLICK_SLOP, BOOST_GLOW_SECONDS, BOOST_DOWNTIME, UPGRADE_COST, MAX_LEVEL,
 } from './config';
@@ -33,6 +33,8 @@ const DOT_SPRITES = {
   selected: makeGlowSprite(SELECTED_COLOR),
 };
 
+const SUN_GLOW = 90; // world units
+
 export function draw(dt: number) {
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   drawBackground();
@@ -40,6 +42,7 @@ export function draw(dt: number) {
 
   ctx.setTransform(...worldTransform());
 
+  drawOrbits();
   for (const planet of world.planets) drawPlanet(planet);
 
   ctx.globalCompositeOperation = 'lighter';
@@ -73,6 +76,33 @@ function drawBackground() {
   bg.addColorStop(1, '#05070b');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
+}
+
+function drawOrbits() {
+  const sun = game.level?.sun;
+  if (!sun) return;
+
+  const drawn = new Set<number>();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+  for (const { orbit } of world.planets) {
+    if (!orbit || drawn.has(Math.round(orbit.distance))) continue;
+    drawn.add(Math.round(orbit.distance));
+    ctx.beginPath();
+    ctx.arc(orbit.x, orbit.y, orbit.distance, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.globalCompositeOperation = 'lighter';
+  const glow = ctx.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, SUN_GLOW);
+  glow.addColorStop(0, rgba(SUN_COLOR, 0.95));
+  glow.addColorStop(0.12, rgba(SUN_COLOR, 0.6));
+  glow.addColorStop(0.35, rgba(SUN_COLOR, 0.12));
+  glow.addColorStop(1, rgba(SUN_COLOR, 0));
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(sun.x, sun.y, SUN_GLOW, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
 }
 
 function drawPlanet(planet: Planet) {

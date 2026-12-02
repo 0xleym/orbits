@@ -7,6 +7,7 @@ export const COLORS: Record<Owner, string> = {
 };
 export const SELECTED_COLOR = '#ffffff';
 export const BACKGROUND = '#0b0e14';
+export const SUN_COLOR = '#ffe9b3';
 
 // hex must be #rrggbb
 export function rgba(hex: string, alpha: number) {
