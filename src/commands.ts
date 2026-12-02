@@ -12,18 +12,21 @@ export function send(group: Unit[], target: Planet) {
 }
 
 export function investNeed(planet: Planet): number {
-  const repair = maxHealth(planet) - planet.health;
+  const onTheirWay = world.units.filter((u) => u.mode === 'spend' && u.planet === planet).length;
+  const repair = maxHealth(planet) - planet.health - onTheirWay;
+  if (repair > 0) return repair;
+
+  const spare = -repair;
   const upgrade =
     planet.level < MAX_LEVEL ? UPGRADE_COST[planet.level - 1] - planet.upgradeProgress : 0;
-  return repair + upgrade;
+  return upgrade - spare;
 }
 
 export function spendDotsOn(planet: Planet) {
   const owner = planet.owner;
   if (owner === 'neutral') return;
 
-  const alreadyOnTheirWay = world.units.filter((u) => u.mode === 'spend' && u.planet === planet).length;
-  let need = investNeed(planet) - alreadyOnTheirWay;
+  let need = investNeed(planet);
 
   for (const u of world.units) {
     if (need <= 0) break;
