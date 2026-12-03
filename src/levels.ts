@@ -18,11 +18,14 @@ export interface Level {
   hint?: string;
   sun?: { x: number; y: number }; // harmless
   suns?: Trio; // three that burn
+  eras?: { calm: number; chaos: number }; // seconds
   planets: PlanetSpec[];
 }
 
-// width and height are half the figure-eight's size.
-export type Trio = { motion: 'figure-eight'; x: number; y: number; width: number; height: number; lap: number };
+// width and height are half the figure-eight's size; size is each sun's distance from the centre.
+export type Trio =
+  | { motion: 'figure-eight'; x: number; y: number; width: number; height: number; lap: number }
+  | { motion: 'triangle'; x: number; y: number; size: number; lap: number };
 
 const files = import.meta.glob<Omit<Level, 'id' | 'pack'>>('./levels/*/*.json', { eager: true, import: 'default' });
 
@@ -55,7 +58,7 @@ function check(level: Level): Level {
   if (!level.sun && !level.suns && level.planets.some((p) => p.lap)) {
     throw new Error(`${level.id}: planets with a lap need a sun`);
   }
-  if (level.suns && !['figure-eight'].includes(level.suns.motion)) {
+  if (level.suns && !['figure-eight', 'triangle'].includes(level.suns.motion)) {
     throw new Error(`${level.id}: unknown sun motion "${level.suns.motion}"`);
   }
   return level;

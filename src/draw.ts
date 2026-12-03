@@ -5,6 +5,7 @@ import { pointer } from './input';
 import { drawHud } from './hud';
 import { drawStars } from './starfield';
 import { game } from './game';
+import { era } from './sky';
 import { COLORS, SELECTED_COLOR, BACKGROUND, SUN_COLOR, BURNING_SUN_COLOR, rgba } from './colors';
 import {
   DOT_SIZE, FADE_IN, SPARK_LIFE, CLICK_SLOP, BOOST_GLOW_SECONDS, BOOST_DOWNTIME, UPGRADE_COST, MAX_LEVEL,
@@ -81,8 +82,9 @@ function drawBackground() {
 }
 
 function drawSky() {
+  const chaos = era.phase === 'chaos';
   const drawn = new Set<number>();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.strokeStyle = chaos ? rgba(BURNING_SUN_COLOR, 0.18) : 'rgba(255, 255, 255, 0.06)';
   for (const { orbit } of world.planets) {
     if (!orbit || drawn.has(Math.round(orbit.distance))) continue;
     drawn.add(Math.round(orbit.distance));
@@ -92,7 +94,7 @@ function drawSky() {
   }
 
   ctx.globalCompositeOperation = 'lighter';
-  world.suns.forEach((sun, i) => (sun.burns ? drawBurningSun(sun, i) : drawSun(sun)));
+  world.suns.forEach((sun, i) => (sun.burns ? drawBurningSun(sun, i, chaos) : drawSun(sun)));
   ctx.globalCompositeOperation = 'source-over';
 }
 
@@ -106,9 +108,9 @@ function drawSun({ x, y }: Sun) {
 }
 
 // The glow must end at SUN_BURN: everything it covers burns.
-function drawBurningSun({ x, y }: Sun, i: number) {
-  const flicker = Math.sin(performance.now() / 160 + i * 2);
-  const heat = 0.5 + flicker * 0.06;
+function drawBurningSun({ x, y }: Sun, i: number, chaos: boolean) {
+  const flicker = Math.sin(performance.now() / (chaos ? 60 : 160) + i * 2);
+  const heat = (chaos ? 0.8 : 0.5) + flicker * 0.06;
   const glow = ctx.createRadialGradient(x, y, SUN_CORE * 0.8, x, y, SUN_BURN);
   glow.addColorStop(0, rgba(BURNING_SUN_COLOR, heat));
   glow.addColorStop(0.8, rgba(BURNING_SUN_COLOR, heat * 0.35));

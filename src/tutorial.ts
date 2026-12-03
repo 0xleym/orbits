@@ -3,11 +3,13 @@ import { game } from './game';
 import { pointer } from './input';
 import { LEVELS } from './levels';
 import { bestTime } from './progress';
+import { era } from './sky';
 
 const touch = matchMedia('(pointer: coarse)').matches;
 const tap = touch ? 'tap' : 'click';
 const Tap = touch ? 'Tap' : 'Click';
 const HINT_SECONDS = 8;
+const CHAOS_WARNING = 'Chaos incoming: the orbits are about to go wild';
 
 const STEPS: { text: string; done: () => boolean }[] = [
   {
@@ -59,6 +61,10 @@ export function syncTutorial() {
     hint.hidden = false;
     hint.style.opacity = String(Math.min(1, HINT_SECONDS - game.time));
     if (game.round !== round) show(level.hint);
+  } else if (level && era.phase === 'warning') {
+    hint.hidden = false;
+    hint.style.opacity = '';
+    if (hint.textContent !== CHAOS_WARNING) show(CHAOS_WARNING);
   } else {
     hint.hidden = true;
   }

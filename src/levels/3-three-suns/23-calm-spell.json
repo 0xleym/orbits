@@ -1,0 +1,55 @@
+{
+  "name": "Calm Spell",
+  "ai": "balanced",
+  "hint": "Every so often the orbits go wild: watch for the warning",
+  "suns": {
+    "motion": "triangle",
+    "x": 600,
+    "y": 400,
+    "size": 24,
+    "lap": 30
+  },
+  "eras": {
+    "calm": 40,
+    "chaos": 12
+  },
+  "planets": [
+    {
+      "x": 290,
+      "y": 400,
+      "owner": "player",
+      "lap": 90
+    },
+    {
+      "x": 910,
+      "y": 400,
+      "owner": "enemy",
+      "lap": 90
+    },
+    {
+      "x": 600,
+      "y": 710,
+      "lap": 90
+    },
+    {
+      "x": 600,
+      "y": 90,
+      "lap": 90
+    },
+    {
+      "x": 600,
+      "y": 555,
+      "lap": 50
+    },
+    {
+      "x": 466,
+      "y": 323,
+      "lap": 50
+    },
+    {
+      "x": 734,
+      "y": 323,
+      "lap": 50
+    }
+  ]
+}

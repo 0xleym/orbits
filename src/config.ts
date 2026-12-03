@@ -21,6 +21,9 @@ export const BOOST_DOWNTIME = 6; // seconds
 
 // Suns
 export const SUN_BURN = 48; // world units: dots this close to a burning sun's centre die
+export const ERA_WARNING = 3; // seconds of warning before a burst of chaos
+export const ERA_EASE = 1.5; // how fast rings change speed when chaos starts or ends
+export const CHAOS_SPIN = [1.5, 3]; // in chaos a ring turns this many times faster, either way round
 
 // Controls
 export const CLICK_SLOP = 10; // screen pixels
