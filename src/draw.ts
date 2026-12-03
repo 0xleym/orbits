@@ -1,13 +1,14 @@
 // Read-only: never mutate world here.
 import { ctx, view, worldTransform } from './view';
-import { world, maxHealth, claimCost, type Planet } from './world';
+import { world, maxHealth, claimCost, type Planet, type Sun } from './world';
 import { pointer } from './input';
 import { drawHud } from './hud';
 import { drawStars } from './starfield';
 import { game } from './game';
-import { COLORS, SELECTED_COLOR, BACKGROUND, SUN_COLOR, rgba } from './colors';
+import { COLORS, SELECTED_COLOR, BACKGROUND, SUN_COLOR, BURNING_SUN_COLOR, rgba } from './colors';
 import {
   DOT_SIZE, FADE_IN, SPARK_LIFE, CLICK_SLOP, BOOST_GLOW_SECONDS, BOOST_DOWNTIME, UPGRADE_COST, MAX_LEVEL,
+  SUN_BURN,
 } from './config';
 
 function makeGlowSprite(color: string): HTMLCanvasElement {
@@ -34,6 +35,7 @@ const DOT_SPRITES = {
 };
 
 const SUN_GLOW = 90; // world units
+const SUN_CORE = SUN_BURN / 2;
 
 export function draw(dt: number) {
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
@@ -42,7 +44,7 @@ export function draw(dt: number) {
 
   ctx.setTransform(...worldTransform());
 
-  drawOrbits();
+  drawSky();
   for (const planet of world.planets) drawPlanet(planet);
 
   ctx.globalCompositeOperation = 'lighter';
@@ -78,10 +80,7 @@ function drawBackground() {
   ctx.fillRect(0, 0, w, h);
 }
 
-function drawOrbits() {
-  const sun = game.level?.sun;
-  if (!sun) return;
-
+function drawSky() {
   const drawn = new Set<number>();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
   for (const { orbit } of world.planets) {
@@ -93,16 +92,41 @@ function drawOrbits() {
   }
 
   ctx.globalCompositeOperation = 'lighter';
-  const glow = ctx.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, SUN_GLOW);
+  world.suns.forEach((sun, i) => (sun.burns ? drawBurningSun(sun, i) : drawSun(sun)));
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function drawSun({ x, y }: Sun) {
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, SUN_GLOW);
   glow.addColorStop(0, rgba(SUN_COLOR, 0.95));
   glow.addColorStop(0.12, rgba(SUN_COLOR, 0.6));
   glow.addColorStop(0.35, rgba(SUN_COLOR, 0.12));
   glow.addColorStop(1, rgba(SUN_COLOR, 0));
-  ctx.fillStyle = glow;
+  fillCircle(x, y, SUN_GLOW, glow);
+}
+
+// The glow must end at SUN_BURN: everything it covers burns.
+function drawBurningSun({ x, y }: Sun, i: number) {
+  const flicker = Math.sin(performance.now() / 160 + i * 2);
+  const heat = 0.5 + flicker * 0.06;
+  const glow = ctx.createRadialGradient(x, y, SUN_CORE * 0.8, x, y, SUN_BURN);
+  glow.addColorStop(0, rgba(BURNING_SUN_COLOR, heat));
+  glow.addColorStop(0.8, rgba(BURNING_SUN_COLOR, heat * 0.35));
+  glow.addColorStop(1, rgba(BURNING_SUN_COLOR, heat * 0.25));
+  fillCircle(x, y, SUN_BURN, glow);
+
+  const core = ctx.createRadialGradient(x, y, 0, x, y, SUN_CORE);
+  core.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  core.addColorStop(0.55, rgba(BURNING_SUN_COLOR, 1));
+  core.addColorStop(1, rgba(BURNING_SUN_COLOR, 0.6));
+  fillCircle(x, y, SUN_CORE, core);
+}
+
+function fillCircle(x: number, y: number, radius: number, fill: CanvasGradient) {
+  ctx.fillStyle = fill;
   ctx.beginPath();
-  ctx.arc(sun.x, sun.y, SUN_GLOW, 0, Math.PI * 2);
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalCompositeOperation = 'source-over';
 }
 
 function drawPlanet(planet: Planet) {

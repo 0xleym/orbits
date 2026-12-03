@@ -1,5 +1,6 @@
 import { world, claimCost, type Owner, type Planet, type Unit } from './world';
 import { send, spendDotsOn, investNeed } from './commands';
+import { pathIsClear } from './sky';
 
 export interface Personality {
   thinkEvery: number; // seconds
@@ -44,7 +45,7 @@ export function createAI(me: Owner, personality: Personality) {
       const shortfall = incoming - defenders;
       if (shortfall <= 0) continue;
 
-      const helpers = idle.filter((u) => u.planet !== planet);
+      const helpers = clearOfSuns(idle.filter((u) => u.planet !== planet), planet);
       if (helpers.length === 0) continue;
       send(closest(helpers, planet, shortfall), planet);
       return true;
@@ -53,24 +54,24 @@ export function createAI(me: Owner, personality: Personality) {
   }
 
   function attack(myPlanets: Planet[], idle: Unit[]): boolean {
-    const budget = Math.floor(idle.length * personality.commitLimit);
-    let best: { planet: Planet; need: number; score: number } | null = null;
+    let best: { planet: Planet; need: number; score: number; senders: Unit[] } | null = null;
 
     for (const planet of world.planets) {
       if (planet.owner === me) continue;
       const cost = costToTake(planet);
       if (cost <= 0) continue;
 
+      const senders = clearOfSuns(idle, planet);
       const need = Math.ceil(cost * personality.attackMargin);
-      if (need > budget) continue;
+      if (need > Math.floor(senders.length * personality.commitLimit)) continue;
 
       const distance = myPlanets.length > 0 ? Math.min(...myPlanets.map((p) => dist(p, planet))) : 0;
       const score = cost + distance * DISTANCE_COST;
-      if (!best || score < best.score) best = { planet, need, score };
+      if (!best || score < best.score) best = { planet, need, score, senders };
     }
 
     if (!best) return false;
-    send(closest(idle, best.planet, best.need), best.planet);
+    send(closest(best.senders, best.planet, best.need), best.planet);
     return true;
   }
 
@@ -105,6 +106,18 @@ export function createAI(me: Owner, personality: Personality) {
   }
 
   return { update };
+}
+
+function clearOfSuns(group: Unit[], target: Planet): Unit[] {
+  const clear = new Map<Planet, boolean>();
+  return group.filter((u) => {
+    let ok = clear.get(u.planet);
+    if (ok === undefined) {
+      ok = pathIsClear(u.planet, target);
+      clear.set(u.planet, ok);
+    }
+    return ok;
+  });
 }
 
 function countAt(planet: Planet, match: (u: Unit) => boolean): number {

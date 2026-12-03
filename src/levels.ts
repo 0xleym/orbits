@@ -16,9 +16,13 @@ export interface Level {
   name: string;
   ai: AiName;
   hint?: string;
-  sun?: { x: number; y: number };
+  sun?: { x: number; y: number }; // harmless
+  suns?: Trio; // three that burn
   planets: PlanetSpec[];
 }
+
+// width and height are half the figure-eight's size.
+export type Trio = { motion: 'figure-eight'; x: number; y: number; width: number; height: number; lap: number };
 
 const files = import.meta.glob<Omit<Level, 'id' | 'pack'>>('./levels/*/*.json', { eager: true, import: 'default' });
 
@@ -48,8 +52,11 @@ function check(level: Level): Level {
   if (!(level.ai in PERSONALITIES)) {
     throw new Error(`${level.id}: unknown ai "${level.ai}"`);
   }
-  if (!level.sun && level.planets.some((p) => p.lap)) {
+  if (!level.sun && !level.suns && level.planets.some((p) => p.lap)) {
     throw new Error(`${level.id}: planets with a lap need a sun`);
+  }
+  if (level.suns && !['figure-eight'].includes(level.suns.motion)) {
+    throw new Error(`${level.id}: unknown sun motion "${level.suns.motion}"`);
   }
   return level;
 }

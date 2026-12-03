@@ -19,6 +19,9 @@ export const UPGRADE_COST = [30, 60, 120];
 export const SPAWN_RATE = [2, 3, 4, 6]; // dots/s
 export const BOOST_DOWNTIME = 6; // seconds
 
+// Suns
+export const SUN_BURN = 48; // world units: dots this close to a burning sun's centre die
+
 // Controls
 export const CLICK_SLOP = 10; // screen pixels
 export const DOUBLE_CLICK_MS = 300;

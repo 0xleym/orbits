@@ -48,6 +48,14 @@ export interface Unit {
   dead: boolean; // removed at the end of update()
 }
 
+export interface Sun {
+  x: number;
+  y: number;
+  vx: number; // world units/s
+  vy: number;
+  burns: boolean;
+}
+
 export interface Spark {
   x: number;
   y: number;
@@ -105,4 +113,5 @@ export const world = {
   planets: [] as Planet[],
   units: [] as Unit[],
   sparks: [] as Spark[],
+  suns: [] as Sun[],
 };

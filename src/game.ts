@@ -1,6 +1,7 @@
 import { world, makePlanet, makeOrbit, type Owner } from './world';
 import { update, spawnUnit } from './update';
 import { createAI, PERSONALITIES } from './ai';
+import { setUpSky } from './sky';
 import { CLAIM_COST } from './config';
 import { recordWin } from './progress';
 import type { Level } from './levels';
@@ -19,6 +20,7 @@ export function showLevels() {
   world.planets = [];
   world.units = [];
   world.sparks = [];
+  setUpSky(null);
   game.level = null;
   game.enemy = null;
   game.status = 'menu';
@@ -26,13 +28,15 @@ export function showLevels() {
 }
 
 export function startLevel(level: Level) {
+  const center = level.sun ?? level.suns;
   world.planets = level.planets.map((spec) => {
     const planet = makePlanet(spec.x, spec.y, spec.owner ?? 'neutral', spec.level ?? 1);
-    if (spec.lap && level.sun) planet.orbit = makeOrbit(level.sun, spec.x, spec.y, spec.lap);
+    if (spec.lap && center) planet.orbit = makeOrbit(center, spec.x, spec.y, spec.lap);
     return planet;
   });
   world.units = [];
   world.sparks = [];
+  setUpSky(level);
   level.planets.forEach((spec, i) => {
     for (let n = 0; n < (spec.dots ?? 0); n++) spawnUnit(world.planets[i]);
   });

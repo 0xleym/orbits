@@ -3,10 +3,13 @@ import {
 } from './world';
 import {
   ORBIT_SPEED, FLY_SPEED, TURN_RATE, COMBAT_RANGE, DEFEND_RADIUS,
-  MAX_LEVEL, UPGRADE_COST, SPAWN_RATE, BOOST_DOWNTIME, SPARK_LIFE, PULSE_TIME, GROW_RATE,
+  MAX_LEVEL, UPGRADE_COST, SPAWN_RATE, BOOST_DOWNTIME, SPARK_LIFE, PULSE_TIME, GROW_RATE, SUN_BURN,
 } from './config';
+import { updateSky } from './sky';
 
 export function update(dt: number) {
+  updateSky(dt);
+
   for (const planet of world.planets) {
     if (planet.orbit) circle(planet, planet.orbit, dt);
     planet.pulse = Math.max(0, planet.pulse - dt / PULSE_TIME);
@@ -32,6 +35,7 @@ export function update(dt: number) {
     moveUnit(unit, dt);
   }
 
+  burn();
   fight();
 
   world.units = world.units.filter((u) => !u.dead);
@@ -68,6 +72,15 @@ function circle(planet: Planet, orbit: Orbit, dt: number) {
   planet.y = orbit.y + sin * orbit.distance;
   planet.vx = -sin * orbit.distance * orbit.spin;
   planet.vy = cos * orbit.distance * orbit.spin;
+}
+
+function burn() {
+  for (const sun of world.suns) {
+    if (!sun.burns) continue;
+    for (const unit of world.units) {
+      if (!unit.dead && (unit.x - sun.x) ** 2 + (unit.y - sun.y) ** 2 < SUN_BURN ** 2) kill(unit);
+    }
+  }
 }
 
 // --- Defenders ---

@@ -1,0 +1,49 @@
+{
+  "name": "Figure Eight",
+  "ai": "defensive",
+  "hint": "Suns burn dots: send your swarms through the gaps",
+  "suns": {
+    "motion": "figure-eight",
+    "x": 600,
+    "y": 400,
+    "width": 220,
+    "height": 110,
+    "lap": 50
+  },
+  "planets": [
+    {
+      "x": 100,
+      "y": 400,
+      "owner": "player"
+    },
+    {
+      "x": 1100,
+      "y": 400,
+      "owner": "enemy"
+    },
+    {
+      "x": 240,
+      "y": 170
+    },
+    {
+      "x": 240,
+      "y": 630
+    },
+    {
+      "x": 960,
+      "y": 170
+    },
+    {
+      "x": 960,
+      "y": 630
+    },
+    {
+      "x": 600,
+      "y": 150
+    },
+    {
+      "x": 600,
+      "y": 650
+    }
+  ]
+}
