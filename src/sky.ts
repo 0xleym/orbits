@@ -3,15 +3,20 @@ import type { Level, Trio } from './levels';
 import { SUN_BURN, FLY_SPEED, ERA_WARNING, ERA_EASE, CHAOS_SPIN } from './config';
 
 type Point = { x: number; y: number };
+type Gravity = Extract<Trio, { motion: 'gravity' }>;
 
 export const era = { phase: 'calm' as 'calm' | 'warning' | 'chaos', left: 0 };
 
+const SOFTENING = 20; // world units
+const TETHER = 3; // per second², for each unit a sun strays beyond its range
+const MAX_SPEED = 2.5; // times the starting speed
 const CHAOS_TURN = 4;
 const SAFE_GAP = 40; // world units the AI keeps between its swarms and a sun
 
 let trio: Trio | null = null;
 let eras: Level['eras'];
 let turn = 0; // radians along the figure-eight or around the triangle
+let pull = 0;
 const calmSpin = new Map<Orbit, number>();
 const chaosSpin = new Map<Orbit, number>();
 
@@ -27,6 +32,8 @@ export function setUpSky(level: Level | null) {
 
   if (level?.sun) {
     world.suns = [{ ...level.sun, vx: 0, vy: 0, burns: false }];
+  } else if (trio?.motion === 'gravity') {
+    world.suns = launch(trio);
   } else if (trio) {
     const t = trio;
     world.suns = [0, 1, 2].map((i) => ({ ...place(t, turn, i), burns: true }));
@@ -39,9 +46,13 @@ export function updateSky(dt: number) {
   if (eras) updateEras(eras, dt);
   if (!trio) return;
 
-  const t = trio;
-  turn += turnRate(t) * dt;
-  world.suns.forEach((sun, i) => Object.assign(sun, place(t, turn, i)));
+  if (trio.motion === 'gravity') {
+    pullTogether(trio, dt);
+  } else {
+    const t = trio;
+    turn += turnRate(t) * dt;
+    world.suns.forEach((sun, i) => Object.assign(sun, place(t, turn, i)));
+  }
 }
 
 export function pathIsClear(from: Point, to: Point): boolean {
@@ -59,17 +70,21 @@ export function pathIsClear(from: Point, to: Point): boolean {
   return true;
 }
 
+// Gravity suns are guessed in a straight line; the others follow their path exactly.
 function sunsAhead(t: Trio, seconds: number): Point[] {
+  if (t.motion === 'gravity') {
+    return world.suns.map((sun) => ({ x: sun.x + sun.vx * seconds, y: sun.y + sun.vy * seconds }));
+  }
   const ahead = turn + turnRate(t) * seconds;
   return [0, 1, 2].map((i) => place(t, ahead, i));
 }
 
-function turnRate(t: Trio) {
+function turnRate(t: Exclude<Trio, Gravity>) {
   const rate = (Math.PI * 2) / t.lap;
   return t.motion === 'triangle' && era.phase === 'chaos' ? rate * CHAOS_TURN : rate;
 }
 
-function place(t: Trio, angle: number, i: number) {
+function place(t: Exclude<Trio, Gravity>, angle: number, i: number) {
   const a = angle + (i * Math.PI * 2) / 3;
   const rate = turnRate(t);
   if (t.motion === 'figure-eight') {
@@ -86,6 +101,67 @@ function place(t: Trio, angle: number, i: number) {
     vx: -Math.sin(a) * t.size * rate,
     vy: Math.cos(a) * t.size * rate,
   };
+}
+
+// --- Gravity ---
+
+// A spinning triangle balances but is unstable, so the nudges grow into chaos.
+function launch(t: Gravity) {
+  pull = t.speed ** 2 * Math.sqrt(3) * t.size;
+  const start = Math.random() * Math.PI * 2;
+  return [0, 1, 2].map((i) => {
+    const a = start + (i * Math.PI * 2) / 3;
+    const nudge = 1 + (Math.random() - 0.5) * 0.1;
+    return {
+      x: t.x + Math.cos(a) * t.size,
+      y: t.y + Math.sin(a) * t.size,
+      vx: -Math.sin(a) * t.speed * nudge,
+      vy: Math.cos(a) * t.speed * nudge,
+      burns: true,
+    };
+  });
+}
+
+function pullTogether(t: Gravity, dt: number) {
+  const steps = 4;
+  const h = dt / steps;
+  const maxSpeed = t.speed * MAX_SPEED;
+
+  for (let step = 0; step < steps; step++) {
+    for (const sun of world.suns) {
+      let ax = 0;
+      let ay = 0;
+      for (const other of world.suns) {
+        if (other === sun) continue;
+        const dx = other.x - sun.x;
+        const dy = other.y - sun.y;
+        const d2 = dx * dx + dy * dy + SOFTENING ** 2;
+        const f = pull / (d2 * Math.sqrt(d2));
+        ax += dx * f;
+        ay += dy * f;
+      }
+
+      const fromX = sun.x - t.x;
+      const fromY = sun.y - t.y;
+      const distance = Math.hypot(fromX, fromY);
+      if (distance > t.range) {
+        ax -= (fromX / distance) * (distance - t.range) * TETHER;
+        ay -= (fromY / distance) * (distance - t.range) * TETHER;
+      }
+
+      sun.vx += ax * h;
+      sun.vy += ay * h;
+      const speed = Math.hypot(sun.vx, sun.vy);
+      if (speed > maxSpeed) {
+        sun.vx *= maxSpeed / speed;
+        sun.vy *= maxSpeed / speed;
+      }
+    }
+    for (const sun of world.suns) {
+      sun.x += sun.vx * h;
+      sun.y += sun.vy * h;
+    }
+  }
 }
 
 // --- Eras ---

@@ -1,0 +1,50 @@
+{
+  "name": "Three Body",
+  "ai": "balanced",
+  "hint": "These suns pull on each other: no two games play the same",
+  "suns": {
+    "motion": "gravity",
+    "x": 600,
+    "y": 400,
+    "size": 80,
+    "speed": 45,
+    "range": 150
+  },
+  "planets": [
+    {
+      "x": 100,
+      "y": 400,
+      "owner": "player"
+    },
+    {
+      "x": 1100,
+      "y": 400,
+      "owner": "enemy",
+      "dots": 20
+    },
+    {
+      "x": 280,
+      "y": 160
+    },
+    {
+      "x": 280,
+      "y": 640
+    },
+    {
+      "x": 920,
+      "y": 160
+    },
+    {
+      "x": 920,
+      "y": 640
+    },
+    {
+      "x": 440,
+      "y": 720
+    },
+    {
+      "x": 760,
+      "y": 720
+    }
+  ]
+}
